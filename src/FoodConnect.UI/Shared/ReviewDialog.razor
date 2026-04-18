@@ -1,0 +1,128 @@
+@using FoodConnect.UI.Services
+@inject IReviewService ReviewService
+@inject IAuthService AuthService
+@inject ISnackbar Snackbar
+@using MudBlazor
+@using System.Text.Json
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">Rate Your Experience</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudText Typo="Typo.body1" Class="mb-4">
+            Thank you for your order! How was your experience with @RestaurantName?
+        </MudText>
+
+        <EditForm Model="@_reviewForm" OnValidSubmit="@SubmitReview">
+            <DataAnnotationsValidator />
+            
+            <MudRating @bind-SelectedValue="_reviewForm.Rating" 
+                      Size="Size.Large" 
+                      Class="mb-4" />
+            
+            <MudTextField @bind-Value="_reviewForm.Comment" 
+                         Label="Your Review (Optional)" 
+                         Variant="Variant.Outlined" 
+                         Lines="4"
+                         FullWidth="true" 
+                         Class="mb-4" />
+            
+            <MudButton ButtonType="ButtonType.Submit" 
+                      Variant="Variant.Filled" 
+                      Color="Color.Primary" 
+                      FullWidth="true"
+                      Disabled="@_submitting">
+                @if (_submitting)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                    <span>Submitting...</span>
+                }
+                else
+                {
+                    <span>Submit Review</span>
+                }
+            </MudButton>
+            
+            <MudButton Variant="Variant.Text" 
+                      Color="Color.Default" 
+                      FullWidth="true" 
+                      Class="mt-2"
+                      OnClick="SkipReview">
+                Skip
+            </MudButton>
+        </EditForm>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] MudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public int? RestaurantId { get; set; }
+    [Parameter] public string? RestaurantName { get; set; }
+    [Parameter] public List<int>? DishIds { get; set; }
+
+    private ReviewFormModel _reviewForm = new();
+    private bool _submitting = false;
+
+    public class ReviewFormModel
+    {
+        public int Rating { get; set; } = 5;
+        public string? Comment { get; set; }
+    }
+
+    private async Task SubmitReview()
+    {
+        if (!RestaurantId.HasValue || DishIds == null || !DishIds.Any())
+        {
+            MudDialog.Close();
+            return;
+        }
+
+        if (!AuthService.IsAuthenticated())
+        {
+            Snackbar.Add("Please login to submit a review", Severity.Warning);
+            return;
+        }
+
+        try
+        {
+            _submitting = true;
+            StateHasChanged();
+
+            // Submit review for the first dish (or you can enhance to review all dishes)
+            var dishId = DishIds.First();
+            var reviewRequest = new
+            {
+                DishId = dishId,
+                Rating = _reviewForm.Rating,
+                Comment = _reviewForm.Comment ?? string.Empty
+            };
+
+            var result = await ReviewService.CreateReviewAsync(reviewRequest);
+            
+            if (result?.Success == true)
+            {
+                Snackbar.Add("Thank you for your review! The restaurant owner has been notified.", Severity.Success);
+                MudDialog.Close(DialogResult.Ok(true));
+            }
+            else
+            {
+                Snackbar.Add(result?.Message ?? "Failed to submit review", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error submitting review: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+
+    private void SkipReview()
+    {
+        MudDialog.Close();
+    }
+}
+

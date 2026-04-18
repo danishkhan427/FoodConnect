@@ -1,0 +1,228 @@
+High-level overview
+FoodConnect is a multi-role food ordering platform built with:
+Backend: ASP.NET Core Web API (FoodConnect.API.Gateway) + EF Core + SQL Server.
+Domain / Application / Infrastructure layers:
+Domain: entities (User, Restaurant, Dish, Order, OrderItem, Review, Coin, Notification, etc.).
+Application: business services and interfaces (e.g. IOrderService, IDishService, INotificationService, IAuthService, IRestaurantService, IReviewService, ICoinService).
+Infrastructure: EF Core DbContext (FoodConnectDbContext), repositories, migrations, data seeding.
+Frontend: Blazor WebAssembly (FoodConnect.UI) using MudBlazor for UI components.
+There are 3 main user roles:
+Admin
+Restaurant
+Customer
+Core data model (simplified)
+User
+Basic authentication info (Email, PasswordHash, etc.).
+Role (Admin, Restaurant, Customer).
+Navigation: Restaurant, Coin balance, Orders, Reviews.
+Restaurant
+UserId (owner), Name, Email, Address, Status (e.g. Approved).
+Navigation: Dishes, Orders.
+Dish
+RestaurantId, Name, Description, Price, DiscountPercentage, Category, Status, ImagePath.
+Promo fields:
+PromoCode (string, optional).
+PromoDiscountPercentage (decimal 0–100, optional).
+Navigation: Restaurant, OrderItems, Reviews.
+Order
+CustomerId, RestaurantId, TotalAmount, Status (Pending / Preparing / Delivered / Cancelled).
+Timestamps (CreatedAt, UpdatedAt).
+Delivery info: FullName, Address, Phone, SpecialInstructions.
+Navigation: Customer, Restaurant, OrderItems.
+OrderItem
+OrderId, DishId, Quantity, Price.
+Review
+CustomerId, DishId, Rating, Comment.
+Coin
+UserId, Balance.
+Notification
+UserId, Title, Message, IsRead, timestamps.
+Backend services & APIs
+Authentication (AuthController)
+POST /api/Auth/register – register customers/restaurants/admin (role-based).
+POST /api/Auth/login – returns JWT with nameid, email, role, userId.
+POST /api/Auth/forgot-password / reset-password – password recovery.
+Restaurants (RestaurantsController and services)
+Admin can:
+View and approve restaurants.
+Restaurant owner:
+Has a profile and status (Approved determines if they can accept orders, etc.).
+Dishes (DishesController, DishService)
+Public / Customer:
+GET /api/Dishes – list dishes, optionally by restaurant.
+GET /api/Dishes/search – search with filters (query, category, restaurant, price range).
+GET /api/Dishes/{id} – single dish details.
+Restaurant:
+GET /api/Dishes/my-dishes – list their own dishes.
+POST /api/Dishes – create dish:
+Properties: Name, Description, Price, DiscountPercentage, Category, ImagePath, PromoCode, PromoDiscountPercentage.
+PUT /api/Dishes/{id} – update dish (same fields, optional).
+DELETE /api/Dishes/{id} – delete dish (+ related reviews/order items via repository).
+Orders (OrdersController, OrderService)
+Customer:
+POST /api/Orders – create order:
+Validates items belong to restaurant, dish availability, calculates effective unit price considering dish discount (DiscountPercentage).
+Saves customer delivery info (FullName, Address, Phone, SpecialInstructions).
+Creates Order + OrderItems.
+Sends notification to restaurant user: “New Order”.
+GET /api/Orders/my-orders – list customer’s orders with details.
+Restaurant:
+GET /api/Orders/restaurant-orders – orders for that restaurant.
+PUT /api/Orders/{id}/status – update order status (Pending → Preparing → Delivered / Cancelled).
+When delivering:
+Calculates coins for admin and restaurant (commission percentages).
+Updates coin balances.
+Sends notification to customer: “Order status updated”.
+Sends notification to restaurant about coins earned.
+Admin:
+GET /api/Orders/all – all orders in the system.
+GET /api/Orders/restaurant/{restaurantId} – orders for a specific restaurant.
+Notifications (NotificationsController, NotificationService)
+Authenticated users:
+GET /api/Notifications – their notifications.
+GET /api/Notifications/unread-count – unread count.
+POST /api/Notifications/{id}/mark-read – mark a notification as read.
+Coins (CoinsController)
+GET /api/Coins/my-coins – user’s coin balance.
+GET /api/Coins/admin-total – admin’s view of total commissions.
+File uploads (FileUploadController)
+Upload dish images to server wwwroot and returns relative image path.
+Frontend (Blazor UI) – main features
+Layout & navigation
+MainLayout.razor:
+App bar with logo, user role chip, login/logout button.
+Left side navigation (NavMenu.razor) with role-aware menu:
+Admin Panel: Dashboard, Restaurant Approvals, All Customers, All Orders, All Reviews, Admin Coins, Reports.
+Restaurant Management: Dashboard, My Profile, Manage Dishes, Orders, Analytics, Earnings.
+Customer: Browse Restaurants, My Profile, My Orders, My Reviews.
+Global snackbar provider (MudBlazor).
+Footer text: “© [Year] All rights reserved. Developed by Danish Developer.”
+WhatsApp floating button at bottom-right: opens https://wa.me/923490947904 to contact admin.
+Real-time-ish notifications:
+MainLayout periodically calls notifications/unread-count every 10 seconds.
+Shows snackbar when unread count increases:
+Restaurant: “You have a new order / notification.”
+Admin: “New order activity detected.”
+Other: “You have new notifications.”
+Customer journey
+Browse restaurants & dishes
+Dishes page (/dishes?restaurantId=X):
+Shows cards with:
+Name, description, category, price.
+If DiscountPercentage exists: strikethrough original price + discounted price and “X% OFF” badge.
+Add to Cart button.
+Shows mini cart summary at top when items are in cart (items count + total + Checkout button).
+Cart management
+CartService (in memory):
+AddToCart, RemoveFromCart, UpdateQuantity, ClearCart.
+Stores CartItem with:
+DishId, DishName, Price, DiscountPercentage, ImagePath, Quantity, RestaurantId, RestaurantName.
+Promo fields: PromoCode, PromoDiscountPercentage.
+Ensures all items in cart are from the same restaurant.
+Checkout (/checkout)
+Requires customer login.
+Order summary:
+Lists each cart item with quantity, discounts applied.
+Shows:
+Subtotal (pre-discount),
+Dish discounts (based on DiscountPercentage),
+Promo “Coupon discount” (see promo code logic below),
+Delivery fee (currently Rs. 0),
+Final total.
+Promo code section:
+Textbox + Apply button.
+On Apply:
+Normalizes entered code.
+Looks at cart items where CartItem.PromoCode matches.
+For those items, applies PromoDiscountPercentage over the already-discounted item price (GetDiscountedPrice() * Quantity).
+Sums that value as _couponDiscount and subtracts it from final total.
+Shows snackbar with savings or warning if no items match.
+Delivery info form:
+FullName, Address, Phone, SpecialInstructions.
+On submit:
+Shows a confirmation dialog with summary.
+Validates dish availability again against latest menu.
+Creates the order via OrderService.CreateOrderAsync.
+Order history & reorder
+/customer/orders:
+Shows each order with:
+Order ID, restaurant name, date/time, status chip (Pending/Preparing/Delivered/Cancelled).
+Total amount.
+“View Order Details” expansion:
+List of items (name, qty, price, subtotal).
+Delivery information (name, phone, address, special instructions).
+Reorder button for Delivered orders:
+Clears cart.
+Re-adds the same dishes (with latest prices, discounts, promo metadata) from that restaurant into cart.
+Redirects back to dishes list for that restaurant.
+Post-order review
+After successful order placement:
+Shows a Review dialog allowing the user to rate the restaurant and dishes.
+Restaurant experience
+Manage Dishes (/restaurant/dishes):
+Card grid of dishes:
+Shows dish image or placeholder, discounts, category chip, price (with original + discounted).
+Status “Unavailable” overlay if dish is not available.
+Actions: Edit, Delete.
+Add/Edit Dish dialog:
+Fields:
+Name, Description, Price, Discount Percentage (0–100), Category.
+Image: upload from computer (with progress) or provide URL.
+Promo Code (Optional):
+Free text – restaurant-defined code, e.g. SAVE20.
+Promo Discount % (Optional):
+Extra percentage discount (0–100) that is applied only when a customer uses that promo code at checkout.
+On save:
+Uploads image if necessary.
+Sends all fields including PromoCode and PromoDiscountPercentage to backend.
+List reload after create/update/delete.
+Restaurant Orders, Analytics, Earnings:
+There are Razor pages/menus for these, backed by APIs:
+For orders: GET /api/Orders/restaurant-orders.
+For earnings: based on Coin balances & commissions.
+They give the restaurant insight into current and past orders and income.
+Notifications:
+When a new order is created for a restaurant, a notification is created for the restaurant user.
+When an order is delivered and coins are added, another notification is sent.
+Admin experience
+Admin Panel (menu group):
+Dashboard.
+Restaurant Approvals (approve new restaurants).
+All Customers.
+All Orders.
+All Reviews.
+Admin Coins / Reports.
+All Orders page:
+Uses GET /api/Orders/all.
+Rich table with:
+Order ID, customer, restaurant, amount, status, date, actions (view details dialog).
+Filter/search by customer, restaurant, order ID, status.
+Uses JSON helpers to map raw API data to table cells.
+Coins / Revenue tracking:
+Admin can see total earned coins (commission) and related stats.
+Promo code behavior (summary)
+Who configures promo codes?
+Each Restaurant sets promo codes per dish in Manage Dishes → Add/Edit:
+PromoCode (text).
+PromoDiscountPercentage (0–100).
+They can reuse the same code on multiple dishes to effectively apply a promo over a group of items.
+How they’re applied at checkout:
+Customer enters code.
+Checkout compares code with each CartItem.PromoCode.
+Matching items get extra discount = GetDiscountedPrice * PromoDiscountPercentage%.
+All such discounts summed as “Coupon discount”.
+This keeps control of promos with restaurants, while the system enforces the discount centrally in checkout.
+In short
+You now have a full-stack food ordering system where:
+Users can register/login as Customer, Restaurant, or Admin.
+Restaurants can:
+Create/manage their menu, images, discounts, and promo codes per dish.
+See and manage orders, earnings, notifications.
+Customers can:
+Browse restaurants and dishes, add to cart, apply dish‑based promo codes, place orders, see history, and reorder.
+Admins can:
+Oversee restaurants, customers, all orders, reviews, and coins.
+The platform has:
+Notification system (with lightweight real-time polling on the UI).
+Commission / coins system for admin and restaurants.
+Image uploads and a polished, animated MudBlazor UI.

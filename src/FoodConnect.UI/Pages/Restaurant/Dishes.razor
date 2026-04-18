@@ -1,0 +1,700 @@
+@page "/restaurant/dishes"
+@attribute [Authorize(Roles = "Restaurant")]
+@using FoodConnect.UI.Services
+@inject IDishService DishService
+@inject IRestaurantService RestaurantService
+@inject IAuthService AuthService
+@inject IFileUploadService FileUploadService
+@inject HttpClient HttpClient
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject NavigationManager Navigation
+@using MudBlazor
+@using System.Text.Json
+
+<PageTitle>Manage Dishes - FoodConnect</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="fc-responsive-page">
+    <MudText Typo="Typo.h4" Class="mb-4">Manage Your Dishes</MudText>
+    
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" 
+               OnClick="OpenAddDialog" Class="mb-4">
+        Add New Dish
+    </MudButton>
+
+    @if (_dishes != null && _dishes.Any())
+    {
+        <MudGrid Spacing="3">
+            @{
+                int index = 0;
+            }
+            @foreach (var dish in _dishes)
+            {
+                var dishStatus = GetDishStatus(dish);
+                var isUnavailable = dishStatus == "Unavailable";
+                var cardStyle = isUnavailable 
+                    ? "height: 100%; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; opacity: 0.6; background-color: #f5f5f5;"
+                    : "height: 100%; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden;";
+                
+                <MudItem xs="12" sm="6" md="4" lg="3">
+                    <MudCard Class="dish-card card-stagger" 
+                           Elevation="4" 
+                           Style="@cardStyle">
+                        @{
+                            var imageUrl = GetDishImagePath(dish);
+                            var discount = GetDishDiscount(dish);
+                        }
+                        @if (isUnavailable)
+                        {
+                            <div style="position: absolute; top: 12px; left: 12px; z-index: 10;">
+                                <MudChip Size="Size.Small" Color="Color.Warning" Style="font-weight: 700;">
+                                    Unavailable
+                                </MudChip>
+                            </div>
+                        }
+                        <div class="dish-image-container">
+                            @if (!string.IsNullOrEmpty(imageUrl))
+                            {
+                                <img src="@imageUrl" 
+                                     class="dish-image"
+                                     alt="@GetDishName(dish)"
+                                     onerror="this.onerror=null; this.src='data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'400\' height=\'250\'%3E%3Crect fill=\'%23f0f0f0\' width=\'400\' height=\'250\'/%3E%3Ctext x=\'50%25\' y=\'50%25\' text-anchor=\'middle\' dy=\'.3em\' fill=\'%23999\' font-family=\'Arial\' font-size=\'16\'%3ENo Image%3C/text%3E%3C/svg%3E';" />
+                                <div class="dish-image-overlay"></div>
+                            }
+                            else
+                            {
+                                <div style="width: 100%; height: 100%; background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%); display: flex; align-items: center; justify-content: center; color: #999;">
+                                    <MudIcon Icon="@Icons.Material.Filled.Restaurant" Size="Size.Large" Style="opacity: 0.3;" />
+                                </div>
+                            }
+                            @if (discount.HasValue)
+                            {
+                                <div class="discount-badge">@discount.Value% OFF</div>
+                            }
+                        </div>
+                        <MudCardContent Class="card-content-enter" Style="flex: 1; display: flex; flex-direction: column; padding: 20px;">
+                            <MudText Typo="Typo.h6" Style="font-weight: 700; color: #2c3e50; margin-bottom: 8px; line-height: 1.3;">
+                                @GetDishName(dish)
+                            </MudText>
+                            <MudText Typo="Typo.body2" Style="color: #666; margin-bottom: 16px; flex: 1; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                                @GetDishDescription(dish)
+                            </MudText>
+                            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap;">
+                                @if (discount.HasValue)
+                                {
+                                    <MudText Typo="Typo.body2" Style="text-decoration: line-through; color: #999; font-size: 14px;">
+                                        Rs. @GetDishPrice(dish).ToString("F2")
+                                    </MudText>
+                                    <MudText Typo="Typo.h6" Style="color: #e53935; font-weight: 700;">
+                                        Rs. @CalculateDiscountedPrice(GetDishPrice(dish), discount.Value).ToString("F2")
+                                    </MudText>
+                                }
+                                else
+                                {
+                                    <MudText Typo="Typo.h6" Style="color: #7B1FA2; font-weight: 700;">
+                                        Rs. @GetDishPrice(dish).ToString("F2")
+                                    </MudText>
+                                }
+                            </div>
+                            @if (!string.IsNullOrEmpty(GetDishCategory(dish)))
+                            {
+                                <MudChip Size="Size.Small" 
+                                       Class="category-chip" 
+                                       Style="background: linear-gradient(135deg, rgba(123, 31, 162, 0.1) 0%, rgba(255, 111, 0, 0.1) 100%); color: #7B1FA2; font-weight: 600; border: 1px solid rgba(123, 31, 162, 0.2);"
+                                       Icon="@Icons.Material.Filled.Category">
+                                    @GetDishCategory(dish)
+                                </MudChip>
+                            }
+                        </MudCardContent>
+                        <MudCardActions Style="padding: 16px 20px; background: #fafafa; border-top: 1px solid #eee; gap: 8px;">
+                            <MudButton Variant="Variant.Filled" 
+                                     Color="Color.Primary" 
+                                     Class="animated-button"
+                                     StartIcon="@Icons.Material.Filled.Edit"
+                                     OnClick="@(() => OpenEditDialog(GetDishId(dish)))"
+                                     Style="border-radius: 12px; font-weight: 600; text-transform: none; padding: 10px 16px; flex: 1;">
+                                Edit
+                            </MudButton>
+                            <MudButton Variant="Variant.Filled" 
+                                     Color="Color.Error" 
+                                     Class="animated-button"
+                                     StartIcon="@Icons.Material.Filled.Delete"
+                                     OnClick="@(() => DeleteDish(GetDishId(dish)))"
+                                     Style="border-radius: 12px; font-weight: 600; text-transform: none; padding: 10px 16px; flex: 1;">
+                                Delete
+                            </MudButton>
+                        </MudCardActions>
+                    </MudCard>
+                </MudItem>
+                index++;
+            }
+        </MudGrid>
+    }
+    else if (_dishes != null)
+    {
+        <MudPaper Elevation="2" Class="pa-6 mt-4" Style="border-radius: 16px; text-align: center; background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);">
+            <MudIcon Icon="@Icons.Material.Filled.RestaurantMenu" Size="Size.Large" Style="font-size: 64px; color: #9e9e9e; margin-bottom: 16px;" />
+            <MudText Typo="Typo.h5" Class="mb-2" Style="font-weight: 700; color: #424242;">
+                No dishes yet
+            </MudText>
+            <MudText Typo="Typo.body1" Class="mb-4" Style="color: #616161;">
+                Start by adding your first signature dish so customers can see your menu.
+            </MudText>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                       OnClick="OpenAddDialog" Style="border-radius: 12px; font-weight: 600; text-transform: none;">
+                Add Your First Dish
+            </MudButton>
+        </MudPaper>
+    }
+    else
+    {
+        <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+    }
+</MudContainer>
+
+<MudDialog @bind-IsVisible="_showAddDialog" Options="@(new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true })">
+    <TitleContent>
+        <MudText Typo="Typo.h6">@(_editingDishId.HasValue ? "Edit Dish" : "Add New Dish")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <EditForm Model="@_dishForm" OnValidSubmit="@SaveDish">
+            <DataAnnotationsValidator />
+            <MudTextField @bind-Value="_dishForm.Name" Label="Dish Name" Variant="Variant.Outlined" 
+                         Required="true" RequiredError="Dish name is required" FullWidth="true" Class="mb-4" />
+            <MudTextField @bind-Value="_dishForm.Description" Label="Description" Variant="Variant.Outlined" 
+                         Lines="3" FullWidth="true" Class="mb-4" />
+            <MudTextField @bind-Value="_priceString" Label="Price (Rs.)" Variant="Variant.Outlined" 
+                         Required="true" InputType="InputType.Number" Step="0.01"
+                         HelperText="Enter price (e.g., 10.99)" FullWidth="true" Class="mb-4" />
+            <MudTextField @bind-Value="_discountValueString" Label="Discount Percentage (Optional)" 
+                         Variant="Variant.Outlined" InputType="InputType.Number"
+                         HelperText="Enter discount percentage (0-100). Leave empty for no discount." FullWidth="true" Class="mb-4" />
+            <MudTextField @bind-Value="_dishForm.Category" Label="Category" Variant="Variant.Outlined" 
+                         Required="true" RequiredError="Category is required" FullWidth="true" Class="mb-4" />
+            <MudTextField @bind-Value="_dishForm.PromoCode" Label="Promo Code (Optional)" Variant="Variant.Outlined"
+                         HelperText="Customers must enter this code at checkout to get extra discount on this dish."
+                         FullWidth="true" Class="mb-4" />
+            <MudTextField @bind-Value="_promoDiscountString" Label="Promo Discount % (Optional)"
+                         Variant="Variant.Outlined" InputType="InputType.Number"
+                         HelperText="Extra discount (0-100) when promo code is used. Leave empty for none."
+                         FullWidth="true" Class="mb-4" />
+            
+            <MudText Typo="Typo.subtitle1" Class="mb-2">Dish Image</MudText>
+            <MudTabs @bind-ActivePanelIndex="_imageTabIndex" Class="mb-4">
+                <MudTabPanel Text="Upload from Computer">
+                    <div class="mt-4">
+                        <InputFile OnChange="HandleFileSelected" accept="image/*" class="mb-2" />
+                        @if (!string.IsNullOrEmpty(_selectedFileName))
+                        {
+                            <MudChip Size="Size.Small" Color="Color.Success" Class="mb-2">
+                                Selected: @_selectedFileName
+                            </MudChip>
+                            @if (_uploadingImage)
+                            {
+                                <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="mb-2" />
+                                <MudText Typo="Typo.caption">Uploading image...</MudText>
+                            }
+                            else
+                            {
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" 
+                                          OnClick="UploadSelectedFile" Size="Size.Small" Class="mb-2">
+                                    Upload Image
+                                </MudButton>
+                            }
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.caption" Class="mt-2">Click to browse and select an image file (JPG, PNG, GIF, max 5MB)</MudText>
+                        }
+                    </div>
+                </MudTabPanel>
+                <MudTabPanel Text="Enter URL">
+                    <MudTextField @bind-Value="_dishForm.ImagePath" Label="Image URL" Variant="Variant.Outlined" 
+                                 HelperText="Enter a full image URL (e.g., https://example.com/image.jpg) or leave empty" 
+                                 FullWidth="true" Class="mt-4" />
+                </MudTabPanel>
+            </MudTabs>
+            
+            @if (!string.IsNullOrEmpty(_dishForm.ImagePath))
+            {
+                <div class="mb-4">
+                    <MudText Typo="Typo.caption" Class="mb-2">Image Preview:</MudText>
+                    <img src="@GetImageUrl(_dishForm.ImagePath)" style="max-width: 100%; max-height: 200px; object-fit: contain; border: 1px solid #ccc; border-radius: 4px;" 
+                         onerror="this.style.display='none'" />
+                </div>
+            }
+            <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" 
+                      FullWidth="true" Class="mt-4">
+                @(_editingDishId.HasValue ? "Update Dish" : "Add Dish")
+            </MudButton>
+            <MudButton Variant="Variant.Text" Color="Color.Default" 
+                      OnClick="@(() => _showAddDialog = false)" FullWidth="true" Class="mt-2">
+                Cancel
+            </MudButton>
+        </EditForm>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    private List<object>? _dishes;
+    private bool _showAddDialog = false;
+    private int? _editingDishId = null;
+    private DishFormModel _dishForm = new();
+    private string _discountValueString = "";
+    private string _priceString = "";
+    private string _promoDiscountString = "";
+    private IBrowserFile? _selectedFile;
+    private string _selectedFileName = "";
+    private bool _uploadingImage = false;
+    private int _imageTabIndex = 0;
+
+    public class DishFormModel
+    {
+        public string Name { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public decimal Price { get; set; }
+        public decimal? DiscountPercentage { get; set; }
+        public string Category { get; set; } = string.Empty;
+        public string? ImagePath { get; set; }
+        public string? PromoCode { get; set; }
+        public decimal? PromoDiscountPercentage { get; set; }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Ensure only authenticated restaurant users can access this page
+        if (!AuthService.IsAuthenticated() || !string.Equals(AuthService.GetUserRole(), "Restaurant", StringComparison.OrdinalIgnoreCase))
+        {
+            Snackbar.Add("You must be logged in as a restaurant to manage dishes.", Severity.Error);
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        await LoadDishes();
+    }
+
+    private async Task LoadDishes()
+    {
+        // Reset state before loading
+        _dishes = null;
+
+        // Double-check authentication before calling the API
+        if (!AuthService.IsAuthenticated())
+        {
+            Snackbar.Add("Your session has expired. Please login again.", Severity.Error);
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        // Use the my-dishes endpoint which automatically gets dishes for the logged-in restaurant
+        var dishesResult = await DishService.GetMyDishesAsync();
+        if (dishesResult?.Success == true && dishesResult.Data != null)
+        {
+            _dishes = JsonSerializer.Deserialize<List<object>>(JsonSerializer.Serialize(dishesResult.Data)) ?? new();
+        }
+        else
+        {
+            _dishes = new List<object>();
+
+            if (dishesResult == null)
+            {
+                Snackbar.Add("Failed to load dishes. Please check your connection or login again.", Severity.Error);
+            }
+            else if (!dishesResult.Success)
+            {
+                Snackbar.Add(dishesResult.Message ?? "Failed to load dishes.", Severity.Error);
+            }
+        }
+    }
+
+    private void OpenAddDialog()
+    {
+        _editingDishId = null;
+        _dishForm = new DishFormModel();
+        _discountValueString = "";
+        _priceString = "";
+        _selectedFile = null;
+        _selectedFileName = "";
+        _uploadingImage = false;
+        _imageTabIndex = 0;
+        _showAddDialog = true;
+    }
+
+    private async Task OpenEditDialog(int dishId)
+    {
+        _editingDishId = dishId;
+        var dishResult = await DishService.GetDishByIdAsync(dishId);
+        if (dishResult?.Success == true && dishResult.Data != null)
+        {
+            var dish = JsonSerializer.Deserialize<JsonElement>(JsonSerializer.Serialize(dishResult.Data));
+            var discount = dish.TryGetProperty("discountPercentage", out var discountProp) && discountProp.ValueKind != JsonValueKind.Null 
+                ? discountProp.GetDecimal() : 0;
+            var price = dish.TryGetProperty("price", out var priceProp) ? priceProp.GetDecimal() : 0;
+            var promoCode = dish.TryGetProperty("promoCode", out var promoCodeProp) && promoCodeProp.ValueKind != JsonValueKind.Null
+                ? promoCodeProp.GetString()
+                : null;
+            var promoDiscount = dish.TryGetProperty("promoDiscountPercentage", out var promoDiscProp) && promoDiscProp.ValueKind != JsonValueKind.Null
+                ? promoDiscProp.GetDecimal()
+                : (decimal?)null;
+            _dishForm = new DishFormModel
+            {
+                Name = dish.TryGetProperty("name", out var name) ? name.GetString() ?? "" : "",
+                Description = dish.TryGetProperty("description", out var desc) ? desc.GetString() ?? "" : "",
+                Price = price,
+                DiscountPercentage = discount > 0 ? discount : null,
+                Category = dish.TryGetProperty("category", out var cat) ? cat.GetString() ?? "" : "",
+                ImagePath = dish.TryGetProperty("imagePath", out var img) && img.ValueKind != JsonValueKind.Null 
+                    ? img.GetString() : null,
+                PromoCode = promoCode,
+                PromoDiscountPercentage = promoDiscount
+            };
+            _priceString = price.ToString("F2");
+            _discountValueString = discount > 0 ? discount.ToString() : "";
+            _promoDiscountString = promoDiscount.HasValue ? promoDiscount.Value.ToString() : "";
+            _selectedFile = null;
+            _selectedFileName = "";
+            _uploadingImage = false;
+            _imageTabIndex = string.IsNullOrEmpty(_dishForm.ImagePath) ? 0 : 1;
+        }
+        _showAddDialog = true;
+    }
+
+    private async Task SaveDish()
+    {
+        // Sync price and discount values to form
+        if (!decimal.TryParse(_priceString, out var price) || price <= 0)
+        {
+            Snackbar.Add("Please enter a valid price greater than 0", Severity.Error);
+            return;
+        }
+        _dishForm.Price = price;
+        
+        decimal? discountPercentage = null;
+        if (!string.IsNullOrWhiteSpace(_discountValueString))
+        {
+            if (decimal.TryParse(_discountValueString, out var discount) && discount >= 0 && discount <= 100)
+            {
+                discountPercentage = discount;
+            }
+            else
+            {
+                Snackbar.Add("Discount percentage must be between 0 and 100", Severity.Error);
+                return;
+            }
+        }
+
+        decimal? promoDiscountPercentage = null;
+        if (!string.IsNullOrWhiteSpace(_promoDiscountString))
+        {
+            if (decimal.TryParse(_promoDiscountString, out var promoDiscount) && promoDiscount >= 0 && promoDiscount <= 100)
+            {
+                promoDiscountPercentage = promoDiscount;
+            }
+            else
+            {
+                Snackbar.Add("Promo discount percentage must be between 0 and 100", Severity.Error);
+                return;
+            }
+        }
+        
+        // If a file is selected but not yet uploaded, upload it now
+        if (_selectedFile != null && string.IsNullOrWhiteSpace(_dishForm.ImagePath))
+        {
+            try
+            {
+                _uploadingImage = true;
+                StateHasChanged();
+                
+                using var stream = _selectedFile.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024); // 5MB max
+                var uploadResult = await FileUploadService.UploadImageAsync(stream, _selectedFile.Name);
+                
+                if (uploadResult?.Success == true && !string.IsNullOrEmpty(uploadResult.Data))
+                {
+                    _dishForm.ImagePath = uploadResult.Data;
+                    _selectedFile = null;
+                    _selectedFileName = "";
+                }
+                else
+                {
+                    Snackbar.Add(uploadResult?.Message ?? "Failed to upload image. Please try again.", Severity.Warning);
+                    _uploadingImage = false;
+                    StateHasChanged();
+                    return; // Don't proceed with saving if image upload failed
+                }
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Error uploading image: {ex.Message}", Severity.Error);
+                _uploadingImage = false;
+                StateHasChanged();
+                return; // Don't proceed with saving if image upload failed
+            }
+            finally
+            {
+                _uploadingImage = false;
+            }
+        }
+        
+        // Create request object matching API expectations (case-sensitive property names)
+        var request = new
+        {
+            Name = _dishForm.Name,
+            Description = _dishForm.Description,
+            Price = _dishForm.Price,
+            DiscountPercentage = discountPercentage,
+            Category = _dishForm.Category,
+            ImagePath = string.IsNullOrWhiteSpace(_dishForm.ImagePath) ? null : _dishForm.ImagePath,
+            PromoCode = string.IsNullOrWhiteSpace(_dishForm.PromoCode) ? null : _dishForm.PromoCode!.Trim().ToUpper(),
+            PromoDiscountPercentage = promoDiscountPercentage
+        };
+        
+        if (_editingDishId.HasValue)
+        {
+            var result = await DishService.UpdateDishAsync(_editingDishId.Value, request);
+            if (result?.Success == true)
+            {
+                Snackbar.Add("Dish updated successfully!", Severity.Success);
+                _showAddDialog = false;
+                // Reset form
+                _dishForm = new DishFormModel();
+                _priceString = "";
+                _discountValueString = "";
+                _selectedFile = null;
+                _selectedFileName = "";
+                _editingDishId = null;
+                _imageTabIndex = 0;
+                await LoadDishes();
+            }
+            else
+            {
+                Snackbar.Add(result?.Message ?? "Failed to update dish", Severity.Error);
+            }
+        }
+        else
+        {
+            // Check if user is authenticated before creating dish
+            if (!AuthService.IsAuthenticated())
+            {
+                Snackbar.Add("You are not logged in. Please login again.", Severity.Error);
+                Navigation.NavigateTo("/login");
+                return;
+            }
+
+            var result = await DishService.CreateDishAsync(request);
+            if (result?.Success == true)
+            {
+                Snackbar.Add("Dish added successfully!", Severity.Success);
+                _showAddDialog = false;
+                await LoadDishes();
+            }
+            else
+            {
+                var errorMessage = result?.Message ?? "Failed to add dish";
+                
+                // Check if it's an unauthorized error
+                if (errorMessage.Contains("401") || errorMessage.Contains("Unauthorized"))
+                {
+                    Snackbar.Add("Authentication failed. Please login again.", Severity.Error);
+                    AuthService.ClearToken();
+                    Navigation.NavigateTo("/login");
+                }
+                else
+                {
+                    Snackbar.Add(errorMessage, Severity.Error);
+                }
+            }
+        }
+    }
+
+    private async Task DeleteDish(int dishId)
+    {
+        var parameters = new DialogParameters
+        {
+            ["ContentText"] = "Are you sure you want to delete this dish? This action cannot be undone.",
+            ["ButtonText"] = "Delete",
+            ["Color"] = Color.Error
+        };
+
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall };
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Confirm Delete", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            var deleteResult = await DishService.DeleteDishAsync(dishId);
+            if (deleteResult?.Success == true)
+            {
+                // Show the success message from the API
+                Snackbar.Add(deleteResult.Message ?? "Dish deleted successfully!", Severity.Success);
+                await LoadDishes();
+                StateHasChanged();
+            }
+            else
+            {
+                Snackbar.Add(deleteResult?.Message ?? "Failed to delete dish", Severity.Error);
+            }
+        }
+    }
+
+    // Helper methods to extract dish properties
+    private int GetDishId(object dish)
+    {
+        if (dish is JsonElement json)
+            return json.TryGetProperty("id", out var id) ? id.GetInt32() : 0;
+        return 0;
+    }
+
+    private string GetDishName(object dish)
+    {
+        if (dish is JsonElement json)
+            return json.TryGetProperty("name", out var name) ? name.GetString() ?? "Unknown" : "Unknown";
+        return "Unknown";
+    }
+
+    private string GetDishDescription(object dish)
+    {
+        if (dish is JsonElement json)
+            return json.TryGetProperty("description", out var desc) ? desc.GetString() ?? "" : "";
+        return "";
+    }
+
+    private decimal GetDishPrice(object dish)
+    {
+        if (dish is JsonElement json)
+            return json.TryGetProperty("price", out var price) ? price.GetDecimal() : 0;
+        return 0;
+    }
+
+    private decimal? GetDishDiscount(object dish)
+    {
+        if (dish is JsonElement json && json.TryGetProperty("discountPercentage", out var discount) && discount.ValueKind != JsonValueKind.Null)
+            return discount.GetDecimal();
+        return null;
+    }
+
+    private decimal CalculateDiscountedPrice(decimal price, decimal discountPercentage)
+    {
+        return price * (1 - discountPercentage / 100);
+    }
+
+    private string GetDishCategory(object dish)
+    {
+        if (dish is JsonElement json)
+            return json.TryGetProperty("category", out var cat) ? cat.GetString() ?? "" : "";
+        return "";
+    }
+
+    private string GetDishStatus(object dish)
+    {
+        if (dish is JsonElement json)
+        {
+            if (json.TryGetProperty("status", out var status))
+            {
+                var statusValue = status.GetInt32();
+                return statusValue switch
+                {
+                    1 => "Available",
+                    2 => "Unavailable",
+                    _ => "Unknown"
+                };
+            }
+        }
+        return "Available"; // Default to Available if status not found
+    }
+
+    private string? GetDishImagePath(object dish)
+    {
+        if (dish is JsonElement json)
+        {
+            // Try both camelCase and PascalCase property names
+            JsonElement imgElement;
+            bool hasImagePath = json.TryGetProperty("imagePath", out imgElement) || 
+                               json.TryGetProperty("ImagePath", out imgElement);
+            
+            if (hasImagePath && imgElement.ValueKind != JsonValueKind.Null)
+            {
+                var imagePath = imgElement.GetString();
+                if (!string.IsNullOrWhiteSpace(imagePath))
+                {
+                    // If it's already a full URL, return as is
+                    if (imagePath.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || 
+                        imagePath.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return imagePath;
+                    }
+                    
+                    // If it's a relative path, construct full URL using HttpClient's BaseAddress
+                    var baseUrl = HttpClient.BaseAddress?.ToString().TrimEnd('/') ?? "https://localhost:7000";
+                    // Ensure the path starts with /
+                    var path = imagePath.StartsWith("/") ? imagePath : $"/{imagePath}";
+                    return $"{baseUrl}{path}";
+                }
+            }
+        }
+        return null;
+    }
+
+    private void HandleFileSelected(InputFileChangeEventArgs e)
+    {
+        _selectedFile = e.File;
+        _selectedFileName = e.File.Name;
+        _uploadingImage = false;
+    }
+
+    private async Task UploadSelectedFile()
+    {
+        if (_selectedFile == null)
+            return;
+
+        try
+        {
+            _uploadingImage = true;
+            StateHasChanged();
+
+            using var stream = _selectedFile.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024); // 5MB max
+            var result = await FileUploadService.UploadImageAsync(stream, _selectedFile.Name);
+
+            if (result?.Success == true && !string.IsNullOrEmpty(result.Data))
+            {
+                // Store the path returned by API (should be relative like /images/dishes/filename.jpg)
+                // We'll construct full URL when displaying
+                var imagePath = result.Data;
+                _dishForm.ImagePath = imagePath;
+                _selectedFile = null;
+                _selectedFileName = "";
+                Snackbar.Add("Image uploaded successfully!", Severity.Success);
+                
+                // Switch to URL tab to show the uploaded image
+                _imageTabIndex = 1;
+            }
+            else
+            {
+                Snackbar.Add(result?.Message ?? "Failed to upload image", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error uploading image: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _uploadingImage = false;
+            StateHasChanged();
+        }
+    }
+
+    private string GetImageUrl(string? imagePath)
+    {
+        if (string.IsNullOrEmpty(imagePath))
+            return "";
+
+        // If it's already a full URL, return as is
+        if (imagePath.StartsWith("http://") || imagePath.StartsWith("https://"))
+            return imagePath;
+
+        // If it's a relative path, construct full URL using HttpClient's BaseAddress
+        var baseUrl = HttpClient.BaseAddress?.ToString().TrimEnd('/') ?? "https://localhost:7000";
+        return $"{baseUrl}{imagePath}";
+    }
+}
+

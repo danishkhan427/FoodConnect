@@ -1,0 +1,348 @@
+@page "/admin/customers"
+@attribute [Authorize(Roles = "Admin")]
+@using FoodConnect.UI.Services
+@using FoodConnect.UI.Shared
+@inject IUserService UserService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@using MudBlazor
+@using System.Text.Json
+@using System.Linq
+
+<PageTitle>All Customers - FoodConnect</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="page-enter fc-responsive-page">
+    <MudText Typo="Typo.h4" Class="mb-4 gradient-text" Style="font-weight: 800;">All Registered Customers</MudText>
+    
+    @if (_loading)
+    {
+        <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+    }
+    else if (_customers != null && _customers.Any())
+    {
+        <!-- Search and Filter Section -->
+        <MudPaper Elevation="1" Class="pa-4 mb-4">
+            <MudGrid>
+                <MudItem xs="12" md="6">
+                    <MudTextField @bind-Value="_searchText" 
+                                   @bind-Value:after="ApplyFilters"
+                                   Placeholder="Search by name or email..." 
+                                   Variant="Variant.Outlined"
+                                   Adornment="Adornment.Start"
+                                   AdornmentIcon="@Icons.Material.Filled.Search"
+                                   Immediate="true" />
+                </MudItem>
+                <MudItem xs="12" md="3">
+                    <MudSelect @bind-Value="_filterByOrders" 
+                               Label="Filter by Orders" 
+                               Variant="Variant.Outlined"
+                               Immediate="true"
+                               OnSelectionChanged="OnFilterChanged">
+                        <MudSelectItem Value="@((string?)null)">All</MudSelectItem>
+                        <MudSelectItem Value="@("has-orders")">Has Orders</MudSelectItem>
+                        <MudSelectItem Value="@("no-orders")">No Orders</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" md="3">
+                    <MudButton Variant="Variant.Text" 
+                               Color="Color.Default" 
+                               OnClick="ClearFilters"
+                               StartIcon="@Icons.Material.Filled.Clear">
+                        Clear Filters
+                    </MudButton>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+
+        <MudText Typo="Typo.body1" Class="mb-4" Style="color: #666;">
+            Showing <strong>@_filteredCustomers.Count</strong> of <strong>@_customers.Count</strong> customers
+        </MudText>
+        
+        <MudTable Items="@_filteredCustomers" Hover="true" Striped="true" Dense="true" Elevation="2" Class="table-modern">
+            <HeaderContent>
+                <MudTh>ID</MudTh>
+                <MudTh>Name</MudTh>
+                <MudTh>Email</MudTh>
+                <MudTh>Total Orders</MudTh>
+                <MudTh>Total Reviews</MudTh>
+                <MudTh>Registered Date</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@GetCustomerId(context)</MudTd>
+                <MudTd>
+                    <MudText Typo="Typo.body1" Style="font-weight: 500;">
+                        @GetCustomerName(context)
+                    </MudText>
+                </MudTd>
+                <MudTd>@GetCustomerEmail(context)</MudTd>
+                <MudTd>
+                    <MudChip Size="Size.Small" Color="Color.Info" Variant="Variant.Filled">
+                        @GetTotalOrders(context)
+                    </MudChip>
+                </MudTd>
+                <MudTd>
+                    <MudChip Size="Size.Small" Color="Color.Success" Variant="Variant.Filled">
+                        @GetTotalReviews(context)
+                    </MudChip>
+                </MudTd>
+                <MudTd>
+                    <MudText Typo="Typo.body2" Style="color: #666;">
+                        @GetFormattedDate(context)
+                    </MudText>
+                </MudTd>
+                <MudTd>
+                    <MudStack Row="true" Spacing="2">
+                        <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" 
+                                   OnClick="@(() => ViewCustomerDetails(GetCustomerId(context)))">
+                            View Details
+                        </MudButton>
+                        <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" 
+                                   OnClick="@(() => DeleteCustomer(GetCustomerId(context)))">
+                            Delete
+                        </MudButton>
+                    </MudStack>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+    else if (_customers != null && !_customers.Any())
+    {
+        <MudAlert Severity="Severity.Info" Class="mt-4">
+            No customers registered yet.
+        </MudAlert>
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Error" Class="mt-4">
+            Failed to load customers. Please try again.
+        </MudAlert>
+    }
+</MudContainer>
+
+@code {
+    private List<object>? _customers;
+    private List<object> _filteredCustomers = new();
+    private bool _loading = true;
+    private string _searchText = string.Empty;
+    private string? _filterByOrders;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCustomers();
+    }
+
+    private async Task LoadCustomers()
+    {
+        try
+        {
+            _loading = true;
+            var result = await UserService.GetAllCustomersAsync();
+            
+            if (result?.Success == true && result.Data != null)
+            {
+                var jsonString = JsonSerializer.Serialize(result.Data);
+                var jsonElement = JsonSerializer.Deserialize<JsonElement>(jsonString);
+                
+                if (jsonElement.ValueKind == JsonValueKind.Array)
+                {
+                    _customers = JsonSerializer.Deserialize<List<object>>(jsonString) ?? new();
+                }
+                else
+                {
+                    _customers = new List<object> { result.Data };
+                }
+            }
+            else
+            {
+                _customers = new List<object>();
+                if (result != null && !result.Success)
+                {
+                    Snackbar.Add($"Error loading customers: {result.Message}", Severity.Warning);
+                }
+            }
+            
+            ApplyFilters();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading customers: {ex.Message}", Severity.Error);
+            _customers = new List<object>();
+        }
+        finally
+        {
+            _loading = false;
+            StateHasChanged();
+        }
+    }
+
+    private void OnFilterChanged()
+    {
+        ApplyFilters();
+        StateHasChanged();
+    }
+
+    private void ClearFilters()
+    {
+        _searchText = string.Empty;
+        _filterByOrders = null;
+        ApplyFilters();
+        StateHasChanged();
+    }
+
+    private void ApplyFilters()
+    {
+        if (_customers == null)
+        {
+            _filteredCustomers = new List<object>();
+            return;
+        }
+
+        _filteredCustomers = _customers.Where(customer =>
+        {
+            // Search filter
+            if (!string.IsNullOrWhiteSpace(_searchText))
+            {
+                var name = GetCustomerName(customer).ToLower();
+                var email = GetCustomerEmail(customer).ToLower();
+                var searchLower = _searchText.ToLower();
+                
+                if (!name.Contains(searchLower) && !email.Contains(searchLower))
+                {
+                    return false;
+                }
+            }
+
+            // Orders filter
+            if (!string.IsNullOrWhiteSpace(_filterByOrders))
+            {
+                var totalOrders = GetTotalOrders(customer);
+                if (_filterByOrders == "has-orders" && totalOrders == 0)
+                {
+                    return false;
+                }
+                if (_filterByOrders == "no-orders" && totalOrders > 0)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }).ToList();
+        
+        StateHasChanged();
+    }
+
+    private int GetCustomerId(object customer)
+    {
+        if (customer is JsonElement json)
+            return json.TryGetProperty("id", out var id) ? id.GetInt32() : 0;
+        return 0;
+    }
+
+    private string GetCustomerName(object customer)
+    {
+        if (customer is JsonElement json)
+            return json.TryGetProperty("name", out var name) ? name.GetString() ?? "Unknown" : "Unknown";
+        return "Unknown";
+    }
+
+    private string GetCustomerEmail(object customer)
+    {
+        if (customer is JsonElement json)
+            return json.TryGetProperty("email", out var email) ? email.GetString() ?? "" : "";
+        return "";
+    }
+
+    private int GetTotalOrders(object customer)
+    {
+        if (customer is JsonElement json)
+            return json.TryGetProperty("totalOrders", out var orders) ? orders.GetInt32() : 0;
+        return 0;
+    }
+
+    private int GetTotalReviews(object customer)
+    {
+        if (customer is JsonElement json)
+            return json.TryGetProperty("totalReviews", out var reviews) ? reviews.GetInt32() : 0;
+        return 0;
+    }
+
+    private string GetFormattedDate(object customer)
+    {
+        if (customer is JsonElement json &&
+            TryGetDateProperty(json, out var createdAt, "createdAt", "CreatedAt", "registrationDate", "RegistrationDate"))
+        {
+            return DateTimeDisplayHelper.FormatPakistan(createdAt);
+        }
+        return "N/A";
+    }
+
+    private static bool TryGetDateProperty(JsonElement json, out JsonElement value, params string[] propertyNames)
+    {
+        foreach (var propertyName in propertyNames)
+        {
+            if (json.TryGetProperty(propertyName, out value))
+            {
+                return true;
+            }
+        }
+
+        value = default;
+        return false;
+    }
+
+    private async Task ViewCustomerDetails(int customerId)
+    {
+        var parameters = new DialogParameters
+        {
+            ["CustomerId"] = customerId
+        };
+
+        var options = new DialogOptions 
+        { 
+            CloseButton = true, 
+            MaxWidth = MaxWidth.Large, 
+            FullWidth = true 
+        };
+
+        var dialog = await DialogService.ShowAsync<CustomerDetailsDialog>("Customer Details", parameters, options);
+        await dialog.Result;
+    }
+
+    private async Task DeleteCustomer(int customerId)
+    {
+        var parameters = new DialogParameters
+        {
+            ["ContentText"] = "Are you sure you want to delete this customer? This action cannot be undone. Note: Customers with orders or reviews cannot be deleted to preserve order history.",
+            ["ButtonText"] = "Delete",
+            ["Color"] = Color.Error
+        };
+
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall };
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Confirm Deletion", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            if (customerId == 0)
+            {
+                Snackbar.Add("Invalid customer ID", Severity.Error);
+                return;
+            }
+
+            var deleteResult = await UserService.DeleteCustomerAsync(customerId);
+            if (deleteResult?.Success == true)
+            {
+                Snackbar.Add("Customer deleted successfully", Severity.Success);
+                await LoadCustomers();
+                StateHasChanged();
+            }
+            else
+            {
+                Snackbar.Add(deleteResult?.Message ?? "Failed to delete customer. Please check if you're logged in as Admin.", Severity.Error);
+            }
+        }
+    }
+}
+

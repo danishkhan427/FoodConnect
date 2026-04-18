@@ -1,0 +1,273 @@
+@using FoodConnect.UI.Services
+@inject IRestaurantService RestaurantService
+@inject ICoinService CoinService
+@inject IOrderService OrderService
+@inject ISnackbar Snackbar
+@using MudBlazor
+@using System.Text.Json
+@using System.Linq
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">Restaurant Details</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_loading)
+        {
+            <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+        }
+        else if (_restaurantData != null)
+        {
+            <MudGrid>
+                <MudItem xs="12">
+                    <MudText Typo="Typo.h5" Class="mb-4">@GetRestaurantName(_restaurantData)</MudText>
+                </MudItem>
+                
+                <MudItem xs="12" md="6">
+                    <MudPaper Elevation="1" Class="pa-4 mb-4">
+                        <MudText Typo="Typo.h6" Class="mb-3">Owner Information</MudText>
+                        <MudText Typo="Typo.body1" Class="mb-2">
+                            <strong>Owner Name:</strong> @GetOwnerName(_restaurantData)
+                        </MudText>
+                        <MudText Typo="Typo.body1" Class="mb-2">
+                            <strong>Email:</strong> @GetOwnerEmail(_restaurantData)
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+                
+                <MudItem xs="12" md="6">
+                    <MudPaper Elevation="1" Class="pa-4 mb-4">
+                        <MudText Typo="Typo.h6" Class="mb-3">Restaurant Information</MudText>
+                        <MudText Typo="Typo.body1" Class="mb-2">
+                            <strong>Restaurant Name:</strong> @GetRestaurantName(_restaurantData)
+                        </MudText>
+                        <MudText Typo="Typo.body1" Class="mb-2">
+                            <strong>Address:</strong> @GetRestaurantAddress(_restaurantData)
+                        </MudText>
+                        <MudText Typo="Typo.body1" Class="mb-2">
+                            <strong>Contact number:</strong>
+                            @if (string.IsNullOrWhiteSpace(GetRestaurantPhone(_restaurantData)))
+                            {
+                                <span>—</span>
+                            }
+                            else
+                            {
+                                <MudLink Href="@($"tel:{GetTelHref(GetRestaurantPhone(_restaurantData))}")" Typo="Typo.body1">@GetRestaurantPhone(_restaurantData)</MudLink>
+                            }
+                        </MudText>
+                        <MudText Typo="Typo.body1">
+                            <strong>Status:</strong> 
+                            <MudChip Size="Size.Small" Color="@GetStatusColor(GetRestaurantStatus(_restaurantData))" Class="ml-2">
+                                @GetRestaurantStatus(_restaurantData)
+                            </MudChip>
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+                
+                <MudItem xs="12">
+                    <MudPaper Elevation="2" Class="pa-4" Style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                        <MudText Typo="Typo.h6" Style="color: white; opacity: 0.9;" Class="mb-2">Total Earnings</MudText>
+                        <MudText Typo="Typo.h3" Style="color: white; font-weight: bold;">
+                            Rs. @_totalEarnings.ToString("F2")
+                        </MudText>
+                        <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.8);" Class="mt-2">
+                            Total profit from completed orders (70% of delivered orders)
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+            </MudGrid>
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Error">Failed to load restaurant details.</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Close">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] MudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public int RestaurantId { get; set; }
+
+    private object? _restaurantData;
+    private decimal _totalEarnings = 0;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadRestaurantDetails();
+    }
+
+    private async Task LoadRestaurantDetails()
+    {
+        try
+        {
+            _loading = true;
+            
+            // Load restaurant details
+            var restaurantResult = await RestaurantService.GetRestaurantByIdAsync(RestaurantId);
+            if (restaurantResult?.Success == true && restaurantResult.Data != null)
+            {
+                _restaurantData = restaurantResult.Data;
+                
+                // Get restaurant owner's user ID to fetch earnings
+                var restaurantJson = JsonSerializer.Serialize(restaurantResult.Data);
+                var jsonElement = JsonSerializer.Deserialize<JsonElement>(restaurantJson);
+                
+                if (jsonElement.TryGetProperty("userId", out var userIdElement))
+                {
+                    var userId = userIdElement.GetInt32();
+                    
+                    // Get coins for the restaurant owner using their user ID
+                    // Calculate earnings from orders for this restaurant
+                    // We'll use the coin balance directly if available, otherwise calculate from orders
+                    var coinsResult = await CoinService.GetMyCoinsAsync();
+                    if (coinsResult?.Success == true)
+                    {
+                        // This gets coins for the logged-in user, but we need for the restaurant owner
+                        // So we'll calculate from orders instead
+                    }
+                    
+                    // Get orders for this restaurant via API
+                    var ordersResult = await OrderService.GetRestaurantOrdersByIdAsync(RestaurantId);
+                    if (ordersResult?.Success == true && ordersResult.Data != null)
+                    {
+                        var orders = JsonSerializer.Deserialize<List<object>>(JsonSerializer.Serialize(ordersResult.Data)) ?? new();
+                        // Only count earnings from delivered orders
+                        _totalEarnings = orders
+                            .Where(order => GetOrderStatus(order) == "Delivered")
+                            .Sum(order => GetOrderAmount(order) * 0.70m);
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading restaurant details: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private string GetRestaurantName(object restaurant)
+    {
+        if (restaurant is JsonElement json)
+            return json.TryGetProperty("name", out var name) ? name.GetString() ?? "Unknown" : "Unknown";
+        return "Unknown";
+    }
+
+    private string GetOwnerName(object restaurant)
+    {
+        if (restaurant is JsonElement json)
+        {
+            if (json.TryGetProperty("user", out var user) && user.ValueKind == JsonValueKind.Object)
+            {
+                return user.TryGetProperty("name", out var name) ? name.GetString() ?? "N/A" : "N/A";
+            }
+        }
+        return "N/A";
+    }
+
+    private string GetOwnerEmail(object restaurant)
+    {
+        if (restaurant is JsonElement json)
+        {
+            if (json.TryGetProperty("user", out var user) && user.ValueKind == JsonValueKind.Object)
+            {
+                return user.TryGetProperty("email", out var email) ? email.GetString() ?? "N/A" : "N/A";
+            }
+            // Fallback to restaurant email
+            return json.TryGetProperty("email", out var restaurantEmail) ? restaurantEmail.GetString() ?? "N/A" : "N/A";
+        }
+        return "N/A";
+    }
+
+    private string GetRestaurantAddress(object restaurant)
+    {
+        if (restaurant is JsonElement json)
+            return json.TryGetProperty("address", out var address) ? address.GetString() ?? "Not provided" : "Not provided";
+        return "Not provided";
+    }
+
+    private string GetRestaurantPhone(object restaurant)
+    {
+        if (restaurant is JsonElement json)
+        {
+            if (json.TryGetProperty("phone", out var phone) && phone.ValueKind == JsonValueKind.String)
+                return phone.GetString() ?? "";
+            if (json.TryGetProperty("Phone", out phone) && phone.ValueKind == JsonValueKind.String)
+                return phone.GetString() ?? "";
+        }
+        return "";
+    }
+
+    private static string GetTelHref(string phone) =>
+        string.IsNullOrWhiteSpace(phone) ? "#" : new string(phone.Where(c => char.IsDigit(c) || c == '+').ToArray());
+
+    private string GetRestaurantStatus(object restaurant)
+    {
+        if (restaurant is JsonElement json)
+        {
+            if (json.TryGetProperty("status", out var status))
+            {
+                var statusValue = status.GetInt32();
+                return statusValue switch
+                {
+                    1 => "Pending",
+                    2 => "Approved",
+                    3 => "Rejected",
+                    _ => "Unknown"
+                };
+            }
+        }
+        return "Unknown";
+    }
+
+    private Color GetStatusColor(string status)
+    {
+        return status switch
+        {
+            "Pending" => Color.Warning,
+            "Approved" => Color.Success,
+            "Rejected" => Color.Error,
+            _ => Color.Default
+        };
+    }
+
+    private decimal GetOrderAmount(object order)
+    {
+        if (order is JsonElement json)
+            return json.TryGetProperty("totalAmount", out var amount) ? amount.GetDecimal() : 0;
+        return 0;
+    }
+
+    private string GetOrderStatus(object order)
+    {
+        if (order is JsonElement json)
+        {
+            if (json.TryGetProperty("status", out var status))
+            {
+                var statusValue = status.GetInt32();
+                return statusValue switch
+                {
+                    1 => "Pending",
+                    2 => "Preparing",
+                    3 => "Delivered",
+                    4 => "Cancelled",
+                    _ => "Unknown"
+                };
+            }
+        }
+        return "Unknown";
+    }
+
+    private void Close()
+    {
+        MudDialog.Close();
+    }
+}
+

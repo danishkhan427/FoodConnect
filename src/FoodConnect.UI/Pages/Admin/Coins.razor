@@ -1,0 +1,133 @@
+@page "/admin/coins"
+@attribute [Authorize(Roles = "Admin")]
+@using FoodConnect.UI.Services
+@inject ICoinService CoinService
+@inject ISnackbar Snackbar
+@using MudBlazor
+
+<PageTitle>Admin Revenue - FoodConnect</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge">
+    <MudText Typo="Typo.h4" Class="mb-4">💰 Admin Revenue</MudText>
+    
+    @if (_loading)
+    {
+        <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+    }
+    else
+    {
+        <MudCard Elevation="4" Style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+            <MudCardContent>
+                <MudText Typo="Typo.h6" Style="color: white; opacity: 0.9;">Total Admin Revenue</MudText>
+                <MudText Typo="Typo.h2" Style="color: white; font-weight: bold; font-size: 3rem;">
+                    Rs. @_totalAdminCoins.ToString("F2")
+                </MudText>
+                <MudText Typo="Typo.body1" Style="color: rgba(255,255,255,0.9);" Class="mt-3">
+                    This represents admin commission from all restaurant sales on the platform.
+                </MudText>
+            </MudCardContent>
+        </MudCard>
+
+        <MudPaper Elevation="2" Class="pa-4 mt-4">
+            <MudText Typo="Typo.h6" Class="mb-3">Admin Commission Control</MudText>
+            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                <MudText Typo="Typo.body1">
+                    Status:
+                    <strong>@(_commissionEnabled ? "ON (Admin gets 30%)" : "OFF (Admin gets 0%)")</strong>
+                </MudText>
+                <MudSwitch T="bool"
+                           Color="Color.Primary"
+                           Value="_commissionEnabled"
+                           ValueChanged="OnCommissionToggleChanged"
+                           Disabled="_updatingCommission" />
+            </MudStack>
+            <MudText Typo="Typo.caption" Class="mt-2">
+                Jab OFF hoga to admin commission stop ho jayega aur restaurant ko full amount milega.
+            </MudText>
+        </MudPaper>
+
+        <MudPaper Elevation="2" Class="pa-4 mt-4">
+            <MudText Typo="Typo.h6" Class="mb-3">Commission Information</MudText>
+            <MudList>
+                <MudListItem>
+                    <MudText>• Commission ON: Admin receives 30% commission on every order</MudText>
+                </MudListItem>
+                <MudListItem>
+                    <MudText>• Commission ON: Restaurant owners receive 70% of sales</MudText>
+                </MudListItem>
+                <MudListItem>
+                    <MudText>• Commission OFF: Admin gets 0%, restaurant receives full order amount</MudText>
+                </MudListItem>
+            </MudList>
+        </MudPaper>
+    }
+</MudContainer>
+
+@code {
+    private decimal _totalAdminCoins = 0;
+    private bool _loading = true;
+    private bool _commissionEnabled = true;
+    private bool _updatingCommission;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAdminPanelData();
+    }
+
+    private async Task LoadAdminPanelData()
+    {
+        try
+        {
+            _loading = true;
+            var coinsResult = await CoinService.GetTotalAdminCoinsAsync();
+            if (coinsResult?.Success == true)
+            {
+                _totalAdminCoins = coinsResult.Data;
+            }
+
+            var statusResult = await CoinService.GetAdminCommissionStatusAsync();
+            if (statusResult?.Success == true)
+            {
+                _commissionEnabled = statusResult.Data;
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading admin revenue: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task OnCommissionToggleChanged(bool value)
+    {
+        try
+        {
+            _updatingCommission = true;
+            var result = await CoinService.SetAdminCommissionStatusAsync(value);
+            if (result?.Success == true)
+            {
+                _commissionEnabled = result.Data;
+                Snackbar.Add(_commissionEnabled
+                    ? "Admin commission enabled successfully."
+                    : "Admin commission disabled successfully.", Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add(result?.Message ?? "Failed to update commission status.", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error updating commission status: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _updatingCommission = false;
+            await LoadAdminPanelData();
+        }
+    }
+}
+

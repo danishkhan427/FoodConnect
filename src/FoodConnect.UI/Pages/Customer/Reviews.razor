@@ -1,0 +1,194 @@
+@page "/customer/reviews"
+@attribute [Authorize(Roles = "Customer")]
+@using FoodConnect.UI.Services
+@inject IReviewService ReviewService
+@inject IAuthService AuthService
+@inject ISnackbar Snackbar
+@using MudBlazor
+@using System.Text.Json
+@using System.Linq
+
+<PageTitle>My Reviews - FoodConnect</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge">
+    <MudText Typo="Typo.h4" Class="mb-4">My Reviews</MudText>
+    
+    @if (_loading)
+    {
+        <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+    }
+    else if (_reviews != null && _reviews.Any())
+    {
+        <MudGrid>
+            @foreach (var review in _reviews)
+            {
+                <MudItem xs="12">
+                    <MudCard Elevation="2" Class="mb-4">
+                        <MudCardContent>
+                            <MudGrid>
+                                <MudItem xs="12" md="8">
+                                    <MudText Typo="Typo.h6" Class="mb-2">
+                                        @GetDishName(review)
+                                    </MudText>
+                                    <MudText Typo="Typo.body2" Class="mb-2">
+                                        <MudIcon Icon="@Icons.Material.Filled.Restaurant" Size="Size.Small" Class="mr-1" />
+                                        @GetRestaurantName(review)
+                                    </MudText>
+                                    <MudText Typo="Typo.body2" Class="mb-2">
+                                        <MudIcon Icon="@Icons.Material.Filled.Star" Size="Size.Small" Class="mr-1" />
+                                        @GetRating(review) / 5
+                                    </MudText>
+                                    <div class="mb-2">
+                                        @for (int i = 1; i <= 5; i++)
+                                        {
+                                            @if (i <= GetRatingValue(review))
+                                            {
+                                                <MudIcon Icon="@Icons.Material.Filled.Star" Size="Size.Small" Style="color: #FFD700;" />
+                                            }
+                                            else
+                                            {
+                                                <MudIcon Icon="@Icons.Material.Filled.StarBorder" Size="Size.Small" Style="color: #CCCCCC;" />
+                                            }
+                                        }
+                                    </div>
+                                    @if (!string.IsNullOrEmpty(GetComment(review)))
+                                    {
+                                        <MudText Typo="Typo.body1" Class="mt-2" Style="font-style: italic;">
+                                            "@GetComment(review)"
+                                        </MudText>
+                                    }
+                                </MudItem>
+                                <MudItem xs="12" md="4" Style="text-align: right;">
+                                    <MudText Typo="Typo.body2" Class="mb-2" Style="color: #666;">
+                                        <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" Class="mr-1" />
+                                        @GetReviewDate(review)
+                                    </MudText>
+                                </MudItem>
+                            </MudGrid>
+                        </MudCardContent>
+                    </MudCard>
+                </MudItem>
+            }
+        </MudGrid>
+    }
+    else if (!_loading)
+    {
+        <MudPaper Elevation="1" Class="pa-8" Style="text-align: center;">
+            <MudIcon Icon="@Icons.Material.Filled.StarBorder" Size="Size.Large" Style="color: #CCCCCC; margin-bottom: 16px;" />
+            <MudText Typo="Typo.h6" Class="mb-2">No Reviews Yet</MudText>
+            <MudText Typo="Typo.body1" Style="color: #666;">
+                You haven't reviewed any dishes yet. Start ordering and share your experience!
+            </MudText>
+        </MudPaper>
+    }
+</MudContainer>
+
+@code {
+    private List<JsonElement>? _reviews;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadReviews();
+    }
+
+    private async Task LoadReviews()
+    {
+        _loading = true;
+        try
+        {
+            var result = await ReviewService.GetMyReviewsAsync();
+            if (result?.Success == true && result.Data != null)
+            {
+                var json = JsonSerializer.Serialize(result.Data);
+                var jsonDoc = JsonDocument.Parse(json);
+                
+                if (jsonDoc.RootElement.ValueKind == JsonValueKind.Array)
+                {
+                    _reviews = jsonDoc.RootElement.EnumerateArray().ToList();
+                }
+                else
+                {
+                    _reviews = new List<JsonElement>();
+                }
+            }
+            else
+            {
+                _reviews = new List<JsonElement>();
+                if (result?.Message != null)
+                {
+                    Snackbar.Add(result.Message, Severity.Warning);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading reviews: {ex.Message}", Severity.Error);
+            _reviews = new List<JsonElement>();
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private string GetDishName(JsonElement review)
+    {
+        if (review.TryGetProperty("dish", out var dish))
+        {
+            if (dish.TryGetProperty("name", out var name))
+            {
+                return name.GetString() ?? "Unknown Dish";
+            }
+        }
+        return "Unknown Dish";
+    }
+
+    private string GetRestaurantName(JsonElement review)
+    {
+        if (review.TryGetProperty("dish", out var dish))
+        {
+            if (dish.TryGetProperty("restaurant", out var restaurant))
+            {
+                if (restaurant.TryGetProperty("name", out var name))
+                {
+                    return name.GetString() ?? "Unknown Restaurant";
+                }
+            }
+        }
+        return "Unknown Restaurant";
+    }
+
+    private int GetRatingValue(JsonElement review)
+    {
+        if (review.TryGetProperty("rating", out var rating))
+        {
+            return rating.GetInt32();
+        }
+        return 0;
+    }
+
+    private string GetRating(JsonElement review)
+    {
+        return GetRatingValue(review).ToString();
+    }
+
+    private string GetComment(JsonElement review)
+    {
+        if (review.TryGetProperty("comment", out var comment))
+        {
+            return comment.GetString() ?? string.Empty;
+        }
+        return string.Empty;
+    }
+
+    private string GetReviewDate(JsonElement review)
+    {
+        if (review.TryGetProperty("createdAt", out var createdAt))
+        {
+            return DateTimeDisplayHelper.FormatPakistan(createdAt);
+        }
+        return "Unknown date";
+    }
+}
+

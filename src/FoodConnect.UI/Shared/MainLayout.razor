@@ -1,0 +1,283 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@using MudBlazor
+@using FoodConnect.UI.Services
+
+<MudThemeProvider Theme="_customTheme" />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="2" Color="Color.Primary" Dense="false" Class="fc-appbar">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="@ToggleDrawer" />
+        <MudText Typo="Typo.h6" Class="ml-2 fc-app-title">FoodConnect</MudText>
+        <MudSpacer />
+        @if (_isAuthenticated)
+        {
+            <MudChip Color="Color.Success" Size="Size.Small" Icon="@Icons.Material.Filled.Person" Class="mr-2">
+                @_userRole
+            </MudChip>
+            <MudButton Variant="Variant.Text" Color="Color.Inherit" StartIcon="@Icons.Material.Filled.Logout" 
+                       OnClick="@Logout" Class="mr-2">
+                Logout
+            </MudButton>
+        }
+        else
+        {
+            <MudButton Variant="Variant.Text" Color="Color.Inherit" Href="/login" Class="mr-2">
+                Login
+            </MudButton>
+        }
+    </MudAppBar>
+    <MudDrawer @bind-Open="_drawerOpen" ClipMode="DrawerClipMode.Always" Elevation="1" Variant="DrawerVariant.Responsive" Breakpoint="Breakpoint.Md">
+        <NavMenu />
+    </MudDrawer>
+    <MudMainContent>
+        <div class="page-background">
+            <div class="page-background-shape page-background-shape-1"></div>
+            <div class="page-background-shape page-background-shape-2"></div>
+            <div class="page-background-shape page-background-shape-3"></div>
+            <div class="page-background-shape page-background-shape-4"></div>
+        </div>
+        <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="fc-content-wrap">
+            @Body
+
+            <MudText Typo="Typo.caption"
+                     Align="Align.Center"
+                     Class="mt-8 fc-subtitle">
+                © @DateTime.UtcNow.Year FoodConnect. All rights reserved.
+            </MudText>
+        </MudContainer>
+
+        <a class="whatsapp-fab"
+           href="https://wa.me/923490947904"
+           target="_blank"
+           rel="noopener noreferrer"
+           title="Chat with us on WhatsApp"
+           data-tooltip="Chat with us on WhatsApp"
+           aria-label="Chat with us on WhatsApp">
+            <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+                <path fill="#FFFFFF" d="M19.11 17.21c-.27-.14-1.59-.78-1.83-.87-.25-.09-.43-.14-.62.14-.18.27-.71.87-.87 1.05-.16.18-.32.2-.59.07-.27-.14-1.15-.42-2.18-1.33-.81-.72-1.35-1.6-1.51-1.87-.16-.27-.02-.41.12-.55.12-.12.27-.32.41-.48.13-.16.18-.27.27-.46.09-.18.05-.34-.02-.48-.07-.14-.62-1.5-.85-2.06-.22-.53-.45-.46-.62-.47h-.53c-.18 0-.48.07-.73.34-.25.27-.96.94-.96 2.29 0 1.35.98 2.65 1.12 2.83.13.18 1.92 2.93 4.64 4.11.65.28 1.16.45 1.56.58.66.21 1.26.18 1.73.11.53-.08 1.59-.65 1.81-1.28.23-.63.23-1.17.16-1.28-.07-.12-.25-.18-.52-.32Z"/>
+                <path fill="#FFFFFF" d="M16 3.2c-7.06 0-12.8 5.74-12.8 12.8 0 2.26.6 4.47 1.73 6.42L3.2 28.8l6.56-1.69a12.74 12.74 0 0 0 6.24 1.61c7.06 0 12.8-5.74 12.8-12.8S23.06 3.2 16 3.2Zm0 23.3c-2.01 0-3.98-.54-5.7-1.57l-.41-.24-3.89 1 1.04-3.78-.27-.43a10.53 10.53 0 0 1-1.62-5.56c0-5.82 4.73-10.55 10.55-10.55 2.82 0 5.46 1.1 7.45 3.09a10.47 10.47 0 0 1 3.09 7.45c0 5.82-4.73 10.55-10.55 10.55Z"/>
+            </svg>
+        </a>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private bool _drawerOpen = true;
+    private bool _isAuthenticated;
+    private string? _userRole;
+    private int _lastUnreadNotificationCount;
+    private bool _notificationPollingStarted;
+    
+    [Inject] private IAuthService _authService { get; set; } = null!;
+    [Inject] private NavigationManager Navigation { get; set; } = null!;
+    [Inject] private INotificationService NotificationService { get; set; } = null!;
+    [Inject] private ISnackbar Snackbar { get; set; } = null!;
+
+    // Custom theme with modern HCI-inspired colors
+    private MudTheme _customTheme = new()
+    {
+        Palette = new PaletteLight()
+        {
+            Primary = "#7B1FA2", // Rich Purple
+            Secondary = "#FF6F00", // Vibrant Orange
+            Tertiary = "#667eea", // Soft Purple
+            AppbarBackground = "#7B1FA2", // Solid color (gradient applied via CSS)
+            Background = "#FAFAFA",
+            Surface = "#FFFFFF",
+            DrawerBackground = "#FFFFFF",
+            DrawerText = "rgba(0,0,0, 0.87)",
+            Success = "#4CAF50",
+            Warning = "#FF9800",
+            Error = "#F44336",
+            Info = "#2196F3",
+            TextPrimary = "#2C3E50",
+            TextSecondary = "#546E7A"
+        },
+        PaletteDark = new PaletteDark()
+        {
+            Primary = "#BA68C8",
+            Secondary = "#FFB74D",
+            AppbarBackground = "#4A148C",
+            Background = "#121212",
+            Surface = "#1E1E1E",
+            DrawerBackground = "#1E1E1E",
+            DrawerText = "rgba(255,255,255, 0.87)"
+        },
+        Typography = new Typography()
+        {
+            Default = new Default()
+            {
+                FontFamily = new[] { "Inter", "Poppins", "Roboto", "Arial", "sans-serif" },
+                FontSize = "1rem",
+                FontWeight = 400,
+                LineHeight = 1.5
+            },
+            H1 = new H1()
+            {
+                FontFamily = new[] { "Poppins", "Inter", "Roboto", "Arial", "sans-serif" },
+                FontSize = "3rem",
+                FontWeight = 800,
+                LineHeight = 1.2
+            },
+            H2 = new H2()
+            {
+                FontFamily = new[] { "Poppins", "Inter", "Roboto", "Arial", "sans-serif" },
+                FontSize = "2.5rem",
+                FontWeight = 700,
+                LineHeight = 1.3
+            },
+            H3 = new H3()
+            {
+                FontFamily = new[] { "Poppins", "Inter", "Roboto", "Arial", "sans-serif" },
+                FontSize = "2rem",
+                FontWeight = 700,
+                LineHeight = 1.3
+            },
+            H4 = new H4()
+            {
+                FontFamily = new[] { "Poppins", "Inter", "Roboto", "Arial", "sans-serif" },
+                FontSize = "1.75rem",
+                FontWeight = 600,
+                LineHeight = 1.4
+            },
+            H5 = new H5()
+            {
+                FontFamily = new[] { "Poppins", "Inter", "Roboto", "Arial", "sans-serif" },
+                FontSize = "1.5rem",
+                FontWeight = 600,
+                LineHeight = 1.4
+            },
+            H6 = new H6()
+            {
+                FontFamily = new[] { "Poppins", "Inter", "Roboto", "Arial", "sans-serif" },
+                FontSize = "1.25rem",
+                FontWeight = 600,
+                LineHeight = 1.5
+            }
+        }
+    };
+
+    protected override void OnInitialized()
+    {
+        UpdateAuthState();
+        Navigation.LocationChanged += OnLocationChanged;
+
+        // Start background polling for notifications once per layout lifecycle
+        if (!_notificationPollingStarted)
+        {
+            _notificationPollingStarted = true;
+            _ = PollNotificationsAsync();
+        }
+
+        _authService.AuthStateChanged += OnAuthStateChanged;
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            UpdateAuthState();
+        }
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        UpdateAuthState();
+    }
+
+    private void UpdateAuthState()
+    {
+        _isAuthenticated = _authService.IsAuthenticated();
+        _userRole = _authService.GetUserRole();
+        StateHasChanged();
+    }
+
+    private async Task PollNotificationsAsync()
+    {
+        // Simple polling loop for real-time-like notifications
+        var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+
+        try
+        {
+            while (await timer.WaitForNextTickAsync())
+            {
+                if (!_authService.IsAuthenticated())
+                {
+                    _lastUnreadNotificationCount = 0;
+                    continue;
+                }
+
+                var unreadResponse = await NotificationService.GetUnreadCountAsync();
+                if (unreadResponse == null || !unreadResponse.Success)
+                {
+                    continue;
+                }
+
+                var currentCount = unreadResponse.Data;
+
+                if (currentCount > _lastUnreadNotificationCount)
+                {
+                    // New notifications arrived
+                    var newCount = currentCount - _lastUnreadNotificationCount;
+
+                    if (_userRole == "Restaurant")
+                    {
+                        Snackbar.Add(
+                            newCount == 1
+                                ? "You have a new order / notification."
+                                : $"You have {newCount} new orders / notifications.",
+                            Severity.Success);
+                    }
+                    else if (_userRole == "Admin")
+                    {
+                        Snackbar.Add(
+                            newCount == 1
+                                ? "New order activity detected."
+                                : $"{newCount} new order-related notifications.",
+                            Severity.Info);
+                    }
+                    else
+                    {
+                        Snackbar.Add(
+                            newCount == 1
+                                ? "You have a new notification."
+                                : $"You have {newCount} new notifications.",
+                            Severity.Normal);
+                    }
+                }
+
+                _lastUnreadNotificationCount = currentCount;
+            }
+        }
+        catch
+        {
+            // Swallow exceptions to avoid breaking the layout; polling will stop on error.
+        }
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+        _authService.AuthStateChanged -= OnAuthStateChanged;
+    }
+
+    private void ToggleDrawer()
+    {
+        _drawerOpen = !_drawerOpen;
+    }
+
+    private void Logout()
+    {
+        _authService.ClearToken();
+        Navigation.NavigateTo("/login");
+    }
+
+    private void OnAuthStateChanged()
+    {
+        UpdateAuthState();
+    }
+}
+

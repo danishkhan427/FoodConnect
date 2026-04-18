@@ -1,0 +1,401 @@
+@page "/dishes"
+@using FoodConnect.UI.Services
+@inject IDishService DishService
+@inject IRestaurantService RestaurantService
+@inject IAuthService AuthService
+@inject ICartService CartService
+@inject HttpClient HttpClient
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@using MudBlazor
+@using System.Text.Json
+@using System.Linq
+
+<PageTitle>Dishes - FoodConnect</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="fc-responsive-page">
+    @if (CartService.GetTotalItems() > 0)
+    {
+        <MudPaper Elevation="6" Class="pa-4 mb-4 cart-badge" Style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 16px; box-shadow: 0 8px 24px rgba(102, 126, 234, 0.3);">
+            <MudGrid AlignItems="Center" Spacing="2">
+                <MudItem xs="12" md="8">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <MudIcon Icon="@Icons.Material.Filled.ShoppingCart" Style="color: white; font-size: 28px;" />
+                        <div>
+                            <MudText Typo="Typo.h6" Style="color: white; font-weight: 700; margin: 0;">
+                                @CartService.GetTotalItems() item(s) in cart
+                            </MudText>
+                            <MudText Typo="Typo.body1" Style="color: rgba(255,255,255,0.9); margin: 0;">
+                                Total: Rs. @CartService.GetTotalAmount().ToString("F2")
+                            </MudText>
+                        </div>
+                    </div>
+                </MudItem>
+                <MudItem xs="12" md="4" Style="text-align: right;">
+                    <MudButton Variant="Variant.Filled" 
+                              Color="Color.Surface" 
+                              Href="/checkout" 
+                              Class="animated-button"
+                              EndIcon="@Icons.Material.Filled.ArrowForward"
+                              Style="border-radius: 12px; font-weight: 600; text-transform: none; padding: 12px 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.2);">
+                        Checkout
+                    </MudButton>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+    }
+    
+    @if (_loading)
+    {
+        <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+    }
+    else if (_restaurantName != null)
+    {
+        <div class="page-enter" style="margin-bottom: 32px;">
+            <MudText Typo="Typo.h3" Class="gradient-text mb-2" Style="font-weight: 800; letter-spacing: -0.5px;">
+                @_restaurantName
+            </MudText>
+            <MudText Typo="Typo.body1" Style="color: #666; font-size: 18px;">
+                Explore our delicious menu
+            </MudText>
+            @if (!string.IsNullOrWhiteSpace(_restaurantPhone))
+            {
+                <div style="display: flex; align-items: center; gap: 8px; margin-top: 12px;">
+                    <MudIcon Icon="@Icons.Material.Filled.Phone" Size="Size.Small" Style="color: #7B1FA2;" />
+                    <MudLink Href="@($"tel:{GetTelHref(_restaurantPhone)}")" Typo="Typo.body1" Style="font-weight: 600;">
+                        @_restaurantPhone
+                    </MudLink>
+                    <MudText Typo="Typo.caption" Style="color: #888;">Contact the restaurant</MudText>
+                </div>
+            }
+        </div>
+        
+        @if (_dishes != null && _dishes.Any())
+        {
+            <MudGrid Spacing="3">
+                @{
+                    int index = 0;
+                }
+                @foreach (var dish in _dishes)
+                {
+                    <MudItem xs="12" sm="6" md="4" lg="3">
+                        <MudCard Class="dish-card card-stagger" Elevation="4" Style="height: 100%; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden;">
+                            @{
+                                var imageUrl = GetDishImagePath(dish);
+                                var discount = GetDishDiscount(dish);
+                            }
+                            <div class="dish-image-container">
+                                @if (!string.IsNullOrEmpty(imageUrl))
+                                {
+                                    <img src="@imageUrl" 
+                                         class="dish-image"
+                                         alt="@GetDishName(dish)"
+                                         onerror="this.onerror=null; this.src='data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'400\' height=\'250\'%3E%3Crect fill=\'%23f0f0f0\' width=\'400\' height=\'250\'/%3E%3Ctext x=\'50%25\' y=\'50%25\' text-anchor=\'middle\' dy=\'.3em\' fill=\'%23999\' font-family=\'Arial\' font-size=\'16\'%3ENo Image%3C/text%3E%3C/svg%3E';" />
+                                    <div class="dish-image-overlay"></div>
+                                }
+                                else
+                                {
+                                    <div style="width: 100%; height: 100%; background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%); display: flex; align-items: center; justify-content: center; color: #999;">
+                                        <MudIcon Icon="@Icons.Material.Filled.Restaurant" Size="Size.Large" Style="opacity: 0.3;" />
+                                    </div>
+                                }
+                                @if (discount.HasValue)
+                                {
+                                    <div class="discount-badge">@discount.Value% OFF</div>
+                                }
+                            </div>
+                            <MudCardContent Class="card-content-enter" Style="flex: 1; display: flex; flex-direction: column; padding: 20px;">
+                                <MudText Typo="Typo.h6" Style="font-weight: 700; color: #2c3e50; margin-bottom: 8px; line-height: 1.3;">
+                                    @GetDishName(dish)
+                                </MudText>
+                                <MudText Typo="Typo.body2" Style="color: #666; margin-bottom: 16px; flex: 1; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                                    @GetDishDescription(dish)
+                                </MudText>
+                                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap;">
+                                    @if (discount.HasValue)
+                                    {
+                                        <MudText Typo="Typo.body2" Style="text-decoration: line-through; color: #999; font-size: 14px;">
+                                            Rs. @GetDishPrice(dish).ToString("F2")
+                                        </MudText>
+                                        <MudText Typo="Typo.h6" Style="color: #e53935; font-weight: 700;">
+                                            Rs. @CalculateDiscountedPrice(GetDishPrice(dish), discount.Value).ToString("F2")
+                                        </MudText>
+                                    }
+                                    else
+                                    {
+                                        <MudText Typo="Typo.h6" Style="color: #7B1FA2; font-weight: 700;">
+                                            Rs. @GetDishPrice(dish).ToString("F2")
+                                        </MudText>
+                                    }
+                                </div>
+                                @if (!string.IsNullOrEmpty(GetDishCategory(dish)))
+                                {
+                                    <MudChip Size="Size.Small" 
+                                           Class="category-chip" 
+                                           Style="background: linear-gradient(135deg, rgba(123, 31, 162, 0.1) 0%, rgba(255, 111, 0, 0.1) 100%); color: #7B1FA2; font-weight: 600; border: 1px solid rgba(123, 31, 162, 0.2);"
+                                           Icon="@Icons.Material.Filled.Category">
+                                        @GetDishCategory(dish)
+                                    </MudChip>
+                                }
+                            </MudCardContent>
+                            <MudCardActions Style="padding: 16px 20px; background: #fafafa; border-top: 1px solid #eee;">
+                                <MudButton Variant="Variant.Filled" 
+                                         Color="Color.Primary" 
+                                         FullWidth="true"
+                                         Class="animated-button"
+                                         StartIcon="@Icons.Material.Filled.ShoppingCart"
+                                         OnClick="@(() => AddToCart(GetDishId(dish)))"
+                                         Style="border-radius: 12px; font-weight: 600; text-transform: none; padding: 12px;">
+                                    Add to Cart
+                                </MudButton>
+                            </MudCardActions>
+                        </MudCard>
+                    </MudItem>
+                    index++;
+                }
+            </MudGrid>
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Info">No dishes available for this restaurant.</MudAlert>
+        }
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Error">Restaurant not found or invalid restaurant ID.</MudAlert>
+    }
+</MudContainer>
+
+@code {
+    private List<object>? _dishes;
+    private string? _restaurantName;
+    private string? _restaurantPhone;
+    private bool _loading = true;
+    private int? _restaurantId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Get restaurantId from query string
+        var uri = Navigation.ToAbsoluteUri(Navigation.Uri);
+        var query = uri.Query;
+        
+        if (!string.IsNullOrEmpty(query) && query.StartsWith("?"))
+        {
+            var queryParams = query.Substring(1).Split('&')
+                .Select(p => p.Split('='))
+                .ToDictionary(p => p[0], p => p.Length > 1 ? Uri.UnescapeDataString(p[1]) : "");
+            
+            if (queryParams.TryGetValue("restaurantId", out var restaurantIdValue))
+            {
+                if (int.TryParse(restaurantIdValue, out var id))
+                {
+                    _restaurantId = id;
+                    await LoadRestaurantAndDishes(id);
+                    return;
+                }
+            }
+        }
+        
+        _loading = false;
+    }
+
+    private async Task LoadRestaurantAndDishes(int restaurantId)
+    {
+        try
+        {
+            _loading = true;
+            
+            // Load restaurant name
+            var restaurantsResult = await RestaurantService.GetRestaurantsAsync();
+            if (restaurantsResult?.Success == true && restaurantsResult.Data != null)
+            {
+                var restaurants = ((System.Text.Json.JsonElement)restaurantsResult.Data).EnumerateArray();
+                foreach (var restaurant in restaurants)
+                {
+                    if (restaurant.TryGetProperty("id", out var id) && id.GetInt32() == restaurantId)
+                    {
+                        _restaurantName = restaurant.TryGetProperty("name", out var name) 
+                            ? name.GetString() ?? "Unknown Restaurant" 
+                            : "Unknown Restaurant";
+                        if (restaurant.TryGetProperty("phone", out var phoneEl) && phoneEl.ValueKind == JsonValueKind.String)
+                            _restaurantPhone = phoneEl.GetString();
+                        else if (restaurant.TryGetProperty("Phone", out phoneEl) && phoneEl.ValueKind == JsonValueKind.String)
+                            _restaurantPhone = phoneEl.GetString();
+                        else
+                            _restaurantPhone = null;
+                        break;
+                    }
+                }
+            }
+
+            // Load dishes
+            var dishesResult = await DishService.GetDishesAsync(restaurantId);
+            if (dishesResult?.Success == true && dishesResult.Data != null)
+            {
+                _dishes = JsonSerializer.Deserialize<List<object>>(JsonSerializer.Serialize(dishesResult.Data)) ?? new();
+            }
+            else
+            {
+                _dishes = new List<object>();
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading dishes: {ex.Message}", Severity.Error);
+            _dishes = new List<object>();
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void AddToCart(int dishId)
+    {
+        try
+        {
+            var dish = _dishes?.FirstOrDefault(d => GetDishId(d) == dishId);
+            if (dish is JsonElement json)
+            {
+                var name = GetDishName(dish);
+                var price = GetDishPrice(dish);
+                var discount = GetDishDiscount(dish);
+                var imagePath = GetDishImagePath(dish);
+                var promoCode = GetDishPromoCode(dish);
+                var promoDiscount = GetDishPromoDiscount(dish);
+                
+                CartService.AddToCart(
+                    dishId,
+                    name,
+                    price,
+                    discount,
+                    imagePath,
+                    _restaurantId ?? 0,
+                    _restaurantName ?? "Unknown",
+                    promoCode,
+                    promoDiscount
+                );
+                
+                Snackbar.Add($"{name} added to cart!", Severity.Success);
+            }
+        }
+        catch (InvalidOperationException ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Warning);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error adding to cart: {ex.Message}", Severity.Error);
+        }
+    }
+
+    // Helper methods to extract dish properties
+    private int GetDishId(object dish)
+    {
+        if (dish is JsonElement json)
+            return json.TryGetProperty("id", out var id) ? id.GetInt32() : 0;
+        return 0;
+    }
+
+    private string GetDishName(object dish)
+    {
+        if (dish is JsonElement json)
+            return json.TryGetProperty("name", out var name) ? name.GetString() ?? "Unknown" : "Unknown";
+        return "Unknown";
+    }
+
+    private string GetDishDescription(object dish)
+    {
+        if (dish is JsonElement json)
+            return json.TryGetProperty("description", out var desc) ? desc.GetString() ?? "" : "";
+        return "";
+    }
+
+    private decimal GetDishPrice(object dish)
+    {
+        if (dish is JsonElement json)
+            return json.TryGetProperty("price", out var price) ? price.GetDecimal() : 0;
+        return 0;
+    }
+
+    private decimal? GetDishDiscount(object dish)
+    {
+        if (dish is JsonElement json)
+        {
+            if (json.TryGetProperty("discountPercentage", out var discount) && discount.ValueKind != JsonValueKind.Null)
+            {
+                var discountValue = discount.GetDecimal();
+                return discountValue > 0 ? discountValue : null;
+            }
+        }
+        return null;
+    }
+
+    private string? GetDishPromoCode(object dish)
+    {
+        if (dish is JsonElement json && json.TryGetProperty("promoCode", out var promo) && promo.ValueKind != JsonValueKind.Null)
+        {
+            var code = promo.GetString();
+            return string.IsNullOrWhiteSpace(code) ? null : code;
+        }
+        return null;
+    }
+
+    private decimal? GetDishPromoDiscount(object dish)
+    {
+        if (dish is JsonElement json && json.TryGetProperty("promoDiscountPercentage", out var disc) && disc.ValueKind != JsonValueKind.Null)
+        {
+            var value = disc.GetDecimal();
+            return value > 0 ? value : null;
+        }
+        return null;
+    }
+
+    private static string GetTelHref(string phone) =>
+        string.IsNullOrWhiteSpace(phone) ? "#" : new string(phone.Where(c => char.IsDigit(c) || c == '+').ToArray());
+
+    private decimal CalculateDiscountedPrice(decimal price, decimal discountPercentage)
+    {
+        return price * (1 - discountPercentage / 100);
+    }
+
+    private string GetDishCategory(object dish)
+    {
+        if (dish is JsonElement json)
+            return json.TryGetProperty("category", out var cat) ? cat.GetString() ?? "" : "";
+        return "";
+    }
+
+    private string? GetDishImagePath(object dish)
+    {
+        if (dish is JsonElement json)
+        {
+            // Try both camelCase and PascalCase property names
+            JsonElement imgElement;
+            bool hasImagePath = json.TryGetProperty("imagePath", out imgElement) || 
+                               json.TryGetProperty("ImagePath", out imgElement);
+            
+            if (hasImagePath && imgElement.ValueKind != JsonValueKind.Null)
+            {
+                var imagePath = imgElement.GetString();
+                if (!string.IsNullOrWhiteSpace(imagePath))
+                {
+                    // If it's already a full URL, return as is
+                    if (imagePath.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || 
+                        imagePath.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return imagePath;
+                    }
+                    
+                    // If it's a relative path, construct full URL using HttpClient's BaseAddress
+                    var baseUrl = HttpClient.BaseAddress?.ToString().TrimEnd('/') ?? "https://localhost:7000";
+                    // Ensure the path starts with /
+                    var path = imagePath.StartsWith("/") ? imagePath : $"/{imagePath}";
+                    return $"{baseUrl}{path}";
+                }
+            }
+        }
+        return null;
+    }
+}
+

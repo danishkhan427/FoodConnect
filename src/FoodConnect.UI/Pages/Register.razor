@@ -1,0 +1,231 @@
+@page "/register"
+@using FoodConnect.UI.Services
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@using MudBlazor
+@using FoodConnect.Shared.DTOs
+@using FoodConnect.Shared.Models
+
+<PageTitle>Register - FoodConnect</PageTitle>
+
+<div class="auth-background">
+    <div class="auth-shape auth-shape-1"></div>
+    <div class="auth-shape auth-shape-2"></div>
+    <div class="auth-shape auth-shape-3"></div>
+    <div class="auth-shape auth-shape-4"></div>
+</div>
+
+<div class="auth-container">
+    <MudPaper Elevation="0" Class="auth-card">
+        @if (_loading)
+        {
+            <div class="auth-loading">
+                <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Large" />
+            </div>
+        }
+        
+        <div class="auth-header">
+            <div class="auth-logo auth-logo-enhanced">
+                🎉
+            </div>
+            <MudText Typo="Typo.h3" Class="auth-title">
+                Join FoodConnect
+            </MudText>
+            <MudText Typo="Typo.body1" Class="auth-subtitle">
+                Create your account and start ordering delicious food
+            </MudText>
+        </div>
+        
+        <EditForm Model="@_registerRequest" OnValidSubmit="@HandleRegister" Class="auth-form">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="fc-validation-summary" />
+            
+            <div class="auth-input-wrapper">
+                <MudTextField @bind-Value="_registerRequest.Name" 
+                             Label="Full Name" 
+                             Variant="Variant.Outlined" 
+                             FullWidth="true" 
+                             Class="auth-input auth-input-enhanced"
+                             Adornment="Adornment.Start"
+                             AdornmentIcon="@Icons.Material.Filled.Person"
+                             Style="border-radius: 12px;" />
+            </div>
+            
+            <div class="auth-input-wrapper">
+                <MudTextField @bind-Value="_registerRequest.Email" 
+                             Label="Email Address" 
+                             Variant="Variant.Outlined" 
+                             FullWidth="true" 
+                             Class="auth-input auth-input-enhanced"
+                             Adornment="Adornment.Start"
+                             AdornmentIcon="@Icons.Material.Filled.Email"
+                             InputType="InputType.Email"
+                             Style="border-radius: 12px;" />
+            </div>
+            
+            <div class="auth-input-wrapper">
+                <MudTextField @bind-Value="_registerRequest.Password" 
+                             Label="Password" 
+                             Variant="Variant.Outlined" 
+                             InputType="InputType.Password" 
+                             FullWidth="true" 
+                             Class="auth-input auth-input-enhanced"
+                             Adornment="Adornment.Start"
+                             AdornmentIcon="@Icons.Material.Filled.Lock"
+                             Style="border-radius: 12px;" />
+            </div>
+            
+            <div class="auth-input-wrapper">
+                <MudSelect @bind-Value="_registerRequest.Role" 
+                          Label="I want to" 
+                          Variant="Variant.Outlined" 
+                          FullWidth="true" 
+                          Class="auth-role-select auth-input-enhanced"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.AccountCircle"
+                          Style="border-radius: 12px;">
+                <MudSelectItem Value="@UserRole.Customer">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <MudIcon Icon="@Icons.Material.Filled.ShoppingCart" Size="Size.Small" />
+                        <span>Order Food (Customer)</span>
+                    </div>
+                </MudSelectItem>
+                <MudSelectItem Value="@UserRole.Restaurant">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <MudIcon Icon="@Icons.Material.Filled.Restaurant" Size="Size.Small" />
+                        <span>Sell Food (Restaurant)</span>
+                    </div>
+                </MudSelectItem>
+                </MudSelect>
+            </div>
+            
+            @if (_registerRequest.Role == UserRole.Restaurant)
+            {
+                <div class="restaurant-fields">
+                    <MudText Typo="Typo.h6" Style="margin-bottom: 16px; color: #667eea; font-weight: 600;">
+                        <MudIcon Icon="@Icons.Material.Filled.Restaurant" Size="Size.Small" Style="margin-right: 8px;" />
+                        Restaurant Information
+                    </MudText>
+                    
+                    <div class="auth-input-wrapper">
+                        <MudTextField @bind-Value="_registerRequest.RestaurantName" 
+                                    Label="Restaurant Name" 
+                                    Variant="Variant.Outlined" 
+                                    FullWidth="true" 
+                                    Class="auth-input auth-input-enhanced"
+                                    Adornment="Adornment.Start"
+                                    AdornmentIcon="@Icons.Material.Filled.Store"
+                                    Required="true" 
+                                    RequiredError="Restaurant Name is required"
+                                    Style="border-radius: 12px;" />
+                    </div>
+                    
+                    <div class="auth-input-wrapper">
+                        <MudTextField @bind-Value="_registerRequest.RestaurantAddress" 
+                                    Label="Restaurant Address" 
+                                    Variant="Variant.Outlined" 
+                                    FullWidth="true" 
+                                    Class="auth-input auth-input-enhanced"
+                                    Adornment="Adornment.Start"
+                                    AdornmentIcon="@Icons.Material.Filled.LocationOn"
+                                    Lines="3" 
+                                    Required="true" 
+                                    RequiredError="Restaurant Address is required"
+                                    Style="border-radius: 12px;" />
+                    </div>
+                    
+                    <div class="auth-input-wrapper">
+                        <MudTextField @bind-Value="_registerRequest.RestaurantPhone" 
+                                    Label="Contact Number" 
+                                    Variant="Variant.Outlined" 
+                                    FullWidth="true" 
+                                    Class="auth-input auth-input-enhanced"
+                                    Adornment="Adornment.Start"
+                                    AdornmentIcon="@Icons.Material.Filled.Phone"
+                                    InputType="InputType.Telephone"
+                                    Required="true" 
+                                    RequiredError="Contact number is required"
+                                    HelperText="10–15 digits (spaces or dashes allowed)"
+                                    Style="border-radius: 12px;" />
+                    </div>
+                    
+                    <MudAlert Severity="Severity.Info" Dense="true" Class="mt-3" Style="border-radius: 12px;">
+                        <MudText Typo="Typo.body2">
+                            <strong>Note:</strong> Your restaurant enrollment will be reviewed by admin. You'll be able to login once approved.
+                        </MudText>
+                    </MudAlert>
+                </div>
+            }
+            
+            <MudButton ButtonType="ButtonType.Submit" 
+                     Variant="Variant.Filled" 
+                     Color="Color.Primary" 
+                     FullWidth="true"
+                     Class="auth-button auth-button-enhanced"
+                     StartIcon="@Icons.Material.Filled.PersonAdd"
+                     Disabled="@_loading"
+                     Style="font-weight: 700; letter-spacing: 0.5px; text-transform: none;">
+                @if (_loading)
+                {
+                    <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
+                    <MudText Class="ms-2">Creating account...</MudText>
+                }
+                else
+                {
+                    <span>Create Account</span>
+                }
+            </MudButton>
+        </EditForm>
+        
+        <div class="auth-link auth-link-enhanced">
+            <MudText Typo="Typo.body2">
+                Already have an account? <MudLink Href="/login" Class="auth-link-text">Sign in here</MudLink>
+            </MudText>
+        </div>
+    </MudPaper>
+</div>
+
+@code {
+    private RegisterRequest _registerRequest = new() { Role = UserRole.Customer };
+    private bool _loading = false;
+
+    private async Task HandleRegister()
+    {
+        _loading = true;
+        StateHasChanged();
+        
+        try
+        {
+            var result = await AuthService.RegisterAsync(_registerRequest);
+            if (result?.Success == true)
+            {
+                if (_registerRequest.Role == UserRole.Restaurant)
+                {
+                    Snackbar.Add("Registration successful! 🎉 Your restaurant enrollment is pending admin approval. You will receive an email once approved.", Severity.Info);
+                    await Task.Delay(1000);
+                    Navigation.NavigateTo("/login");
+                }
+                else
+                {
+                    Snackbar.Add("Registration successful! Welcome to FoodConnect! 🎉", Severity.Success);
+                    await Task.Delay(500);
+                    Navigation.NavigateTo("/");
+                }
+            }
+            else
+            {
+                Snackbar.Add(result?.Message ?? "Registration failed. Please try again.", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+            StateHasChanged();
+        }
+    }
+}

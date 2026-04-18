@@ -1,0 +1,231 @@
+@page "/admin/dashboard"
+@attribute [Authorize(Roles = "Admin")]
+@using FoodConnect.UI.Services
+@inject IRestaurantService RestaurantService
+@inject IOrderService OrderService
+@inject ICoinService CoinService
+@inject ISnackbar Snackbar
+@using MudBlazor
+@using System.Text.Json
+@using System.Linq
+
+<PageTitle>Admin Dashboard - FoodConnect</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="fc-page">
+    <MudText Typo="Typo.h4" Class="mb-4 fc-heading">Admin Dashboard</MudText>
+    
+    @if (_loading)
+    {
+        <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+    }
+    else
+    {
+        <!-- Statistics Cards -->
+        <MudGrid Class="mb-4">
+            <MudItem xs="12" sm="6" md="3">
+                <MudCard Elevation="1" Class="fc-stat-card">
+                    <MudCardContent>
+                        <MudText Typo="Typo.h6" Class="mb-2">Total Restaurants</MudText>
+                        <MudText Typo="Typo.h4" Style="color: #1976d2;">
+                            @_totalRestaurants
+                        </MudText>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+            
+            <MudItem xs="12" sm="6" md="3">
+                <MudCard Elevation="1" Class="fc-stat-card">
+                    <MudCardContent>
+                        <MudText Typo="Typo.h6" Class="mb-2">Pending Approvals</MudText>
+                        <MudText Typo="Typo.h4" Style="color: #ed6c02;">
+                            @_pendingRestaurants
+                        </MudText>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+            
+            <MudItem xs="12" sm="6" md="3">
+                <MudCard Elevation="1" Class="fc-stat-card">
+                    <MudCardContent>
+                        <MudText Typo="Typo.h6" Class="mb-2">Total Orders</MudText>
+                        <MudText Typo="Typo.h4" Style="color: #2e7d32;">
+                            @_totalOrders
+                        </MudText>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+            
+            <MudItem xs="12" sm="6" md="3">
+                <MudCard Elevation="1" Class="fc-stat-card" Style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                    <MudCardContent>
+                        <MudText Typo="Typo.h6" Class="mb-2" Style="color: white;">Admin Revenue</MudText>
+                        <MudText Typo="Typo.h4" Style="color: white; font-weight: bold;">
+                            Rs. @_adminCoins.ToString("F2")
+                        </MudText>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+        </MudGrid>
+
+        <!-- Quick Actions -->
+        <MudPaper Elevation="1" Class="pa-4 mb-4 fc-section">
+            <MudText Typo="Typo.h6" Class="mb-3">Quick Actions</MudText>
+            <MudStack Row="true" Spacing="2">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/admin/restaurants" Class="fc-quick-action">
+                    <MudIcon Icon="@Icons.Material.Filled.Restaurant" Class="mr-2" />
+                    Manage Restaurants
+                </MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Info" Href="/admin/customers" Class="fc-quick-action">
+                    <MudIcon Icon="@Icons.Material.Filled.People" Class="mr-2" />
+                    View Customers
+                </MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Secondary" Href="/admin/coins" Class="fc-quick-action">
+                    <MudIcon Icon="@Icons.Material.Filled.MonetizationOn" Class="mr-2" />
+                    View Revenue
+                </MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Tertiary" Href="/admin/reports" Class="fc-quick-action">
+                    <MudIcon Icon="@Icons.Material.Filled.Assessment" Class="mr-2" />
+                    View Reports
+                </MudButton>
+            </MudStack>
+        </MudPaper>
+
+        <!-- Recent Restaurants -->
+        @if (_recentRestaurants != null && _recentRestaurants.Any())
+        {
+            <MudPaper Elevation="1" Class="pa-4 fc-section fc-table-wrap">
+                <MudText Typo="Typo.h6" Class="mb-3">Recent Restaurants</MudText>
+                <MudTable Items="@_recentRestaurants.Take(5)" Hover="true" Dense="true">
+                    <HeaderContent>
+                        <MudTh>Name</MudTh>
+                        <MudTh>Email</MudTh>
+                        <MudTh>Status</MudTh>
+                        <MudTh>Actions</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        @{
+                            var restaurant = (JsonElement)context;
+                        }
+                        <MudTd>@GetRestaurantName(restaurant)</MudTd>
+                        <MudTd>@GetRestaurantEmail(restaurant)</MudTd>
+                        <MudTd>
+                            <MudChip Size="Size.Small" Color="@GetStatusColor(GetRestaurantStatus(restaurant))">
+                                @GetRestaurantStatus(restaurant)
+                            </MudChip>
+                        </MudTd>
+                        <MudTd>
+                            <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" 
+                                       Href="/admin/restaurants">
+                                Manage
+                            </MudButton>
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            </MudPaper>
+        }
+    }
+</MudContainer>
+
+@code {
+    private int _totalRestaurants = 0;
+    private int _pendingRestaurants = 0;
+    private int _totalOrders = 0;
+    private decimal _adminCoins = 0;
+    private List<object>? _recentRestaurants;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDashboardData();
+    }
+
+    private async Task LoadDashboardData()
+    {
+        _loading = true;
+        try
+        {
+            // Load restaurants
+            var restaurantsResult = await RestaurantService.GetRestaurantsAsync();
+            if (restaurantsResult?.Success == true && restaurantsResult.Data != null)
+            {
+                var jsonString = JsonSerializer.Serialize(restaurantsResult.Data);
+                var jsonElement = JsonSerializer.Deserialize<JsonElement>(jsonString);
+                
+                if (jsonElement.ValueKind == JsonValueKind.Array)
+                {
+                    _recentRestaurants = JsonSerializer.Deserialize<List<object>>(jsonString) ?? new();
+                }
+                else
+                {
+                    _recentRestaurants = new List<object> { restaurantsResult.Data };
+                }
+                
+                _totalRestaurants = _recentRestaurants.Count;
+                _pendingRestaurants = _recentRestaurants.Count(r => GetRestaurantStatus(r) == "Pending");
+            }
+
+            // Load admin coins
+            var coinsResult = await CoinService.GetTotalAdminCoinsAsync();
+            if (coinsResult?.Success == true)
+            {
+                _adminCoins = coinsResult.Data;
+            }
+
+            // TODO: Load total orders (you may need to add an endpoint for this)
+            _totalOrders = 0; // Placeholder
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading dashboard data: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private string GetRestaurantName(object restaurant)
+    {
+        if (restaurant is JsonElement json)
+            return json.TryGetProperty("name", out var name) ? name.GetString() ?? "Unknown" : "Unknown";
+        return "Unknown";
+    }
+
+    private string GetRestaurantEmail(object restaurant)
+    {
+        if (restaurant is JsonElement json)
+            return json.TryGetProperty("email", out var email) ? email.GetString() ?? "" : "";
+        return "";
+    }
+
+    private string GetRestaurantStatus(object restaurant)
+    {
+        if (restaurant is JsonElement json)
+        {
+            if (json.TryGetProperty("status", out var status))
+            {
+                var statusValue = status.GetInt32();
+                return statusValue switch
+                {
+                    1 => "Pending",
+                    2 => "Approved",
+                    3 => "Rejected",
+                    _ => "Unknown"
+                };
+            }
+        }
+        return "Unknown";
+    }
+
+    private Color GetStatusColor(string status)
+    {
+        return status switch
+        {
+            "Pending" => Color.Warning,
+            "Approved" => Color.Success,
+            "Rejected" => Color.Error,
+            _ => Color.Default
+        };
+    }
+}
+

@@ -1,0 +1,237 @@
+@page "/restaurant/earnings"
+@attribute [Authorize(Roles = "Restaurant")]
+@using FoodConnect.UI.Services
+@inject ICoinService CoinService
+@inject IAuthService AuthService
+@inject IOrderService OrderService
+@inject IRestaurantService RestaurantService
+@inject ISnackbar Snackbar
+@using MudBlazor
+@using System.Text.Json
+
+<PageTitle>Earnings - FoodConnect</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge">
+    <MudText Typo="Typo.h4" Class="mb-4">💰 Your Earnings</MudText>
+    
+    @if (_loading)
+    {
+        <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+    }
+    else
+    {
+        <!-- Earnings Display -->
+        <MudGrid Class="mb-4">
+            <MudItem xs="12" md="6">
+                <MudCard Elevation="4" Style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                    <MudCardContent>
+                        <MudText Typo="Typo.h6" Style="color: white; opacity: 0.9;">Total Profit</MudText>
+                        <MudText Typo="Typo.h3" Style="color: white; font-weight: bold;">
+                            Rs. @_totalCoins.ToString("F2")
+                        </MudText>
+                        <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.8);" Class="mt-2">
+                            70% share from completed orders
+                        </MudText>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+            
+            <MudItem xs="12" md="6">
+                <MudCard Elevation="4" Style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
+                    <MudCardContent>
+                        <MudText Typo="Typo.h6" Style="color: white; opacity: 0.9;">Total Sales</MudText>
+                        <MudText Typo="Typo.h3" Style="color: white; font-weight: bold;">
+                            Rs. @_totalSales.ToString("F2")
+                        </MudText>
+                        <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.8);" Class="mt-2">
+                            @_totalOrders delivered order(s)
+                        </MudText>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+        </MudGrid>
+
+        <!-- Recent Orders -->
+        <MudPaper Elevation="2" Class="pa-4">
+            <MudText Typo="Typo.h6" Class="mb-4">Recent Sales</MudText>
+            
+            @if (_orders != null && _orders.Any())
+            {
+                <MudText Typo="Typo.body2" Style="color: #666; margin-bottom: 16px;">
+                    Showing only completed (Delivered) orders. Profit is updated when orders are marked as delivered.
+                </MudText>
+                <MudTable Items="@_orders" Hover="true" Dense="true" Class="table-modern">
+                    <HeaderContent>
+                        <MudTh>Order ID</MudTh>
+                        <MudTh>Customer</MudTh>
+                        <MudTh>Amount</MudTh>
+                        <MudTh>Your Profit (70%)</MudTh>
+                        <MudTh>Date</MudTh>
+                        <MudTh>Status</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        @{
+                            var order = (object)context;
+                        }
+                        <MudTd DataLabel="Order ID">#@GetOrderId(order)</MudTd>
+                        <MudTd DataLabel="Customer">@GetOrderCustomerName(order)</MudTd>
+                        <MudTd DataLabel="Amount">Rs. @GetOrderAmount(order).ToString("F2")</MudTd>
+                        <MudTd DataLabel="Your Profit">
+                            @if (GetOrderStatus(order) == "Delivered")
+                            {
+                                <MudChip Size="Size.Small" Color="Color.Success">
+                                    Rs. @((GetOrderAmount(order) * 0.70m).ToString("F2"))
+                                </MudChip>
+                            }
+                            else
+                            {
+                                <MudChip Size="Size.Small" Color="Color.Warning">
+                                    Pending
+                                </MudChip>
+                            }
+                        </MudTd>
+                        <MudTd DataLabel="Date">@GetOrderDate(order)</MudTd>
+                        <MudTd DataLabel="Status">
+                            <MudChip Size="Size.Small" Color="@GetStatusColor(GetOrderStatus(order))">
+                                @GetOrderStatus(order)
+                            </MudChip>
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+            else
+            {
+                <MudAlert Severity="Severity.Info">No orders yet. Start selling to see your earnings!</MudAlert>
+            }
+        </MudPaper>
+    }
+</MudContainer>
+
+@code {
+    private decimal _totalCoins = 0;
+    private decimal _totalSales = 0;
+    private int _totalOrders = 0;
+    private List<object>? _orders;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEarnings();
+    }
+
+    private async Task LoadEarnings()
+    {
+        try
+        {
+            _loading = true;
+            
+            // Load coins
+            var coinsResult = await CoinService.GetMyCoinsAsync();
+            if (coinsResult?.Success == true)
+            {
+                _totalCoins = coinsResult.Data;
+            }
+
+            // Load orders
+            var ordersResult = await OrderService.GetRestaurantOrdersAsync();
+            if (ordersResult?.Success == true && ordersResult.Data != null)
+            {
+                var allOrders = JsonSerializer.Deserialize<List<object>>(JsonSerializer.Serialize(ordersResult.Data)) ?? new();
+                
+                // Filter to only show delivered orders for earnings calculation
+                _orders = allOrders.Where(order => GetOrderStatus(order) == "Delivered").ToList();
+                _totalOrders = _orders.Count;
+                
+                // Calculate total sales only from delivered orders
+                foreach (var order in _orders)
+                {
+                    _totalSales += GetOrderAmount(order);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading earnings: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private int GetOrderId(object order)
+    {
+        if (order is JsonElement json)
+            return json.TryGetProperty("id", out var id) ? id.GetInt32() : 0;
+        return 0;
+    }
+
+    private string GetOrderCustomerName(object order)
+    {
+        if (order is JsonElement json)
+        {
+            if (json.TryGetProperty("fullName", out var name) && name.ValueKind != JsonValueKind.Null)
+                return name.GetString() ?? "Customer";
+            if (json.TryGetProperty("customer", out var customer) && customer.ValueKind == JsonValueKind.Object)
+            {
+                if (customer.TryGetProperty("name", out var customerName))
+                    return customerName.GetString() ?? "Customer";
+            }
+        }
+        return "Customer";
+    }
+
+    private decimal GetOrderAmount(object order)
+    {
+        if (order is JsonElement json)
+            return json.TryGetProperty("totalAmount", out var amount) ? amount.GetDecimal() : 0;
+        return 0;
+    }
+
+    private string GetOrderDate(object order)
+    {
+        if (order is JsonElement json)
+        {
+            if (json.TryGetProperty("createdAt", out var date))
+            {
+                return DateTimeDisplayHelper.FormatPakistan(date);
+            }
+        }
+        return "N/A";
+    }
+
+    private string GetOrderStatus(object order)
+    {
+        if (order is JsonElement json)
+        {
+            if (json.TryGetProperty("status", out var status))
+            {
+                var statusValue = status.GetInt32();
+                return statusValue switch
+                {
+                    1 => "Pending",
+                    2 => "Preparing",
+                    3 => "Delivered",
+                    4 => "Cancelled",
+                    _ => "Unknown"
+                };
+            }
+        }
+        return "Unknown";
+    }
+
+    private Color GetStatusColor(string status)
+    {
+        return status switch
+        {
+            "Pending" => Color.Warning,
+            "Confirmed" => Color.Info,
+            "Preparing" => Color.Primary,
+            "Ready" => Color.Success,
+            "Delivered" => Color.Success,
+            "Cancelled" => Color.Error,
+            _ => Color.Default
+        };
+    }
+}
+

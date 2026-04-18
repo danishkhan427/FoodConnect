@@ -1,0 +1,567 @@
+:root {
+    --fc-space-1: 0.25rem;
+    --fc-space-2: 0.5rem;
+    --fc-space-3: 0.75rem;
+    --fc-space-4: 1rem;
+    --fc-space-5: 1.5rem;
+    --fc-space-6: 2rem;
+    --fc-radius-sm: 8px;
+    --fc-radius-md: 12px;
+    --fc-radius-lg: 16px;
+    --fc-radius-xl: 20px;
+    --fc-shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.08);
+    --fc-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.12);
+    --fc-shadow-lg: 0 14px 36px rgba(15, 23, 42, 0.18);
+    --fc-text-muted: #64748b;
+    --fc-surface: #ffffff;
+    --fc-border: rgba(15, 23, 42, 0.1);
+}
+
+html, body {
+    font-family: 'Roboto', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    margin: 0;
+    padding: 0;
+    background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+    min-height: 100vh;
+    position: relative;
+    overflow-x: hidden;
+}
+
+@keyframes backgroundGradient {
+    0% {
+        background-position: 0% 50%;
+    }
+    50% {
+        background-position: 100% 50%;
+    }
+    100% {
+        background-position: 0% 50%;
+    }
+}
+
+/* Animated background overlay */
+html::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: 
+        radial-gradient(circle at 20% 50%, rgba(123, 31, 162, 0.08) 0%, transparent 50%),
+        radial-gradient(circle at 80% 80%, rgba(102, 126, 234, 0.08) 0%, transparent 50%),
+        radial-gradient(circle at 40% 20%, rgba(255, 111, 0, 0.06) 0%, transparent 50%);
+    animation: backgroundPulse 20s ease infinite;
+    pointer-events: none;
+    z-index: 0;
+}
+
+@keyframes backgroundPulse {
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.8;
+        transform: scale(1.1);
+    }
+}
+
+#app {
+    position: relative;
+    overflow-x: hidden;
+    z-index: 1;
+}
+
+.fc-page {
+    animation: fadeIn 0.28s ease-out;
+}
+
+.fc-section {
+    background: var(--fc-surface);
+    border: 1px solid var(--fc-border);
+    border-radius: var(--fc-radius-lg);
+    box-shadow: var(--fc-shadow-sm);
+    padding: var(--fc-space-5);
+}
+
+.fc-heading {
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.fc-subtitle {
+    color: var(--fc-text-muted);
+}
+
+.fc-stat-card {
+    border-radius: var(--fc-radius-lg);
+    border: 1px solid var(--fc-border);
+    box-shadow: var(--fc-shadow-sm);
+}
+
+.fc-stat-card:hover {
+    box-shadow: var(--fc-shadow-md);
+}
+
+.fc-grid-gap {
+    gap: var(--fc-space-5);
+}
+
+.fc-table-wrap {
+    border-radius: var(--fc-radius-lg);
+    overflow: hidden;
+    border: 1px solid var(--fc-border);
+}
+
+.fc-quick-action {
+    border-radius: var(--fc-radius-md) !important;
+    font-weight: 600 !important;
+    text-transform: none !important;
+    padding: 0.65rem 0.9rem !important;
+}
+
+.fc-empty {
+    text-align: center;
+    padding: var(--fc-space-6);
+    color: var(--fc-text-muted);
+}
+
+.fc-validation-summary {
+    margin: 0 0 var(--fc-space-4) 0;
+    padding: var(--fc-space-3) var(--fc-space-4);
+    border: 1px solid rgba(220, 38, 38, 0.2);
+    border-radius: var(--fc-radius-md);
+    background: rgba(254, 242, 242, 0.9);
+    color: #991b1b;
+    font-size: 0.9rem;
+}
+
+.fc-content-wrap {
+    margin-top: var(--fc-space-6);
+    margin-bottom: var(--fc-space-6);
+}
+
+.fc-appbar {
+    background: linear-gradient(135deg, #7B1FA2 0%, #6A1B9A 100%) !important;
+}
+
+.fc-app-title {
+    font-weight: 700;
+    letter-spacing: 0.2px;
+}
+
+@media (max-width: 960px) {
+    .fc-content-wrap {
+        margin-top: var(--fc-space-4);
+        margin-bottom: var(--fc-space-4);
+    }
+}
+
+/* Strict responsive behavior across dashboards/tables/forms */
+.fc-responsive-page .mud-table-container {
+    overflow-x: auto;
+}
+
+.fc-responsive-page .mud-table {
+    min-width: 760px;
+}
+
+@media (max-width: 1280px) {
+    .auth-card {
+        max-width: 560px;
+        padding: 42px 32px;
+    }
+}
+
+@media (max-width: 960px) {
+    .fc-responsive-page .mud-paper.pa-4,
+    .fc-responsive-page .mud-paper.pa-6,
+    .fc-responsive-page .mud-paper.pa-8 {
+        padding: 1rem !important;
+    }
+
+    .fc-responsive-page .mud-card-content[style*="padding: 40px"],
+    .fc-responsive-page .mud-card-content[style*="padding: 32px"] {
+        padding: 1.25rem !important;
+    }
+
+    .fc-responsive-page .mud-card-actions[style*="padding: 20px"],
+    .fc-responsive-page .mud-card-actions[style*="padding: 16px"] {
+        padding: 0.875rem !important;
+    }
+
+    .fc-responsive-page .mud-stack-row {
+        flex-direction: column !important;
+        align-items: stretch !important;
+    }
+
+    .fc-responsive-page .mud-button-root {
+        width: 100%;
+    }
+
+    .fc-responsive-page .mud-typography-h2 {
+        font-size: 1.9rem !important;
+        line-height: 1.25 !important;
+    }
+
+    .fc-responsive-page .mud-typography-h3 {
+        font-size: 1.6rem !important;
+        line-height: 1.3 !important;
+    }
+
+    .fc-responsive-page .mud-typography-h4 {
+        font-size: 1.35rem !important;
+    }
+
+    .fc-responsive-page .mud-typography-h5 {
+        font-size: 1.2rem !important;
+    }
+
+    .fc-responsive-page .mud-icon-root[style*="font-size: 64px"] {
+        font-size: 48px !important;
+    }
+
+    .fc-responsive-page .mud-icon-root[style*="font-size: 56px"] {
+        font-size: 42px !important;
+    }
+}
+
+@media (max-width: 600px) {
+    .fc-responsive-page {
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+    }
+
+    .fc-responsive-page .mud-grid {
+        margin: 0 !important;
+    }
+
+    .fc-responsive-page .mud-item {
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+    }
+
+    .fc-responsive-page .mud-paper,
+    .fc-responsive-page .mud-card {
+        border-radius: 12px !important;
+    }
+
+    .fc-responsive-page .mud-card-content {
+        padding: 1rem !important;
+    }
+
+    .fc-responsive-page .mud-typography-h3 {
+        font-size: 1.35rem !important;
+    }
+
+    .fc-responsive-page .mud-typography-body1 {
+        font-size: 0.95rem !important;
+    }
+
+    .fc-responsive-page .mud-typography-body2 {
+        font-size: 0.86rem !important;
+    }
+
+    .fc-responsive-page .mud-table {
+        min-width: 680px;
+    }
+
+    .fc-responsive-page .mud-button-root {
+        font-size: 0.88rem !important;
+        padding: 0.55rem 0.75rem !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+        scroll-behavior: auto !important;
+    }
+
+    html::before {
+        display: none;
+    }
+}
+
+.whatsapp-fab {
+    position: fixed;
+    right: 1.15rem;
+    bottom: 1.15rem;
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #25D366 0%, #20bf5a 100%);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22), 0 3px 10px rgba(37, 211, 102, 0.35);
+    z-index: 2000;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    transition: transform 0.22s ease, box-shadow 0.22s ease, filter 0.22s ease;
+    will-change: transform;
+}
+
+.whatsapp-fab svg {
+    width: 30px;
+    height: 30px;
+    display: block;
+}
+
+.whatsapp-fab:hover,
+.whatsapp-fab:focus-visible {
+    transform: translateY(-2px) scale(1.06);
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.26), 0 6px 14px rgba(37, 211, 102, 0.44);
+    filter: saturate(1.04);
+}
+
+.whatsapp-fab:focus-visible {
+    outline: 3px solid rgba(37, 211, 102, 0.35);
+    outline-offset: 2px;
+}
+
+.whatsapp-fab::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    right: calc(100% + 12px);
+    bottom: 50%;
+    transform: translateY(50%) translateX(8px);
+    background: rgba(15, 23, 42, 0.92);
+    color: #fff;
+    padding: 0.45rem 0.62rem;
+    border-radius: 8px;
+    font-size: 0.76rem;
+    font-weight: 500;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.whatsapp-fab:hover::after,
+.whatsapp-fab:focus-visible::after {
+    opacity: 1;
+    transform: translateY(50%) translateX(0);
+}
+
+@media (max-width: 600px) {
+    .whatsapp-fab {
+        right: 0.85rem;
+        bottom: 0.85rem;
+        width: 52px;
+        height: 52px;
+    }
+
+    .whatsapp-fab svg {
+        width: 27px;
+        height: 27px;
+    }
+
+    .whatsapp-fab::after {
+        display: none;
+    }
+}
+
+#blazor-error-ui {
+    background: lightyellow;
+    bottom: 0;
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+    display: none;
+    left: 0;
+    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
+    position: fixed;
+    width: 100%;
+    z-index: 1000;
+}
+
+    #blazor-error-ui .dismiss {
+        cursor: pointer;
+        position: absolute;
+        right: 0.75rem;
+        top: 0.5rem;
+    }
+
+.loading-progress {
+    position: relative;
+    display: block;
+    width: 8rem;
+    height: 8rem;
+    margin: 20vh auto 1rem auto;
+}
+
+    .loading-progress circle {
+        fill: none;
+        stroke: #e0e0e0;
+        stroke-width: 0.6rem;
+        transform-origin: 50% 50%;
+        transform: rotate(-90deg);
+    }
+
+    .loading-progress circle:last-child {
+        stroke: #1b6ec2;
+        stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
+        transition: stroke-dasharray 0.05s ease-in-out;
+    }
+
+.loading-progress-text {
+    position: absolute;
+    text-align: center;
+    font-weight: bold;
+    inset: calc(20vh + 3.25rem) 0 auto 0.2rem;
+}
+
+    .loading-progress-text:after {
+        content: var(--blazor-load-percentage-text, "Loading");
+    }
+
+/* --- Restaurant listing cards (home: customer + admin): equal height, footer CTA pinned --- */
+.fc-restaurant-grid-item {
+    display: flex;
+    align-items: stretch;
+}
+
+.fc-restaurant-list-card.mud-card {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    border-radius: var(--fc-radius-xl) !important;
+    overflow: hidden;
+    background: var(--fc-surface) !important;
+    border: 1px solid var(--fc-border);
+    box-shadow: var(--fc-shadow-md) !important;
+    transition: box-shadow 0.22s ease, transform 0.22s ease, border-color 0.22s ease;
+}
+
+.fc-restaurant-list-card.mud-card:hover {
+    box-shadow: var(--fc-shadow-lg) !important;
+    transform: translateY(-3px);
+    border-color: rgba(102, 126, 234, 0.22);
+}
+
+.fc-restaurant-card-media {
+    position: relative;
+    flex: 0 0 auto;
+    height: 168px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.fc-restaurant-card-media::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    opacity: 0.35;
+    pointer-events: none;
+}
+
+.fc-restaurant-card-media .mud-icon-root {
+    position: relative;
+    z-index: 1;
+}
+
+.fc-restaurant-list-card .fc-restaurant-card-content.mud-card-content {
+    flex: 1 1 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    min-height: 0;
+    padding: 1.25rem 1.5rem 1rem !important;
+}
+
+.fc-restaurant-card-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    min-height: 0;
+}
+
+.fc-restaurant-card-title {
+    font-weight: 700 !important;
+    color: #1e293b !important;
+    line-height: 1.35 !important;
+    margin: 0 !important;
+}
+
+.fc-restaurant-card-meta-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    color: var(--fc-text-muted);
+}
+
+.fc-restaurant-card-meta-row .mud-icon-root {
+    flex-shrink: 0;
+    margin-top: 2px;
+    font-size: 1rem !important;
+}
+
+.fc-restaurant-card-address {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-height: 0;
+}
+
+.fc-restaurant-card-address-icon {
+    color: #7b1fa2 !important;
+    flex-shrink: 0;
+    margin-top: 2px;
+    font-size: 1rem !important;
+}
+
+.fc-restaurant-card-address-text {
+    color: #64748b !important;
+    font-size: 0.875rem !important;
+    line-height: 1.5 !important;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    margin: 0 !important;
+}
+
+.fc-restaurant-card-chip {
+    align-self: flex-start;
+    margin-top: 0.125rem !important;
+}
+
+.fc-restaurant-card-actions.mud-card-actions {
+    flex: 0 0 auto !important;
+    margin-top: auto;
+    width: 100%;
+    padding: 1rem 1.5rem 1.25rem !important;
+    background: linear-gradient(180deg, rgba(248, 250, 252, 0.95) 0%, #f1f5f9 100%) !important;
+    border-top: 1px solid var(--fc-border) !important;
+    box-sizing: border-box;
+}
+
+.fc-restaurant-card-actions .mud-button-root {
+    width: 100%;
+}
+
+@media (max-width: 599.98px) {
+    .fc-restaurant-list-card .fc-restaurant-card-content.mud-card-content {
+        padding: 1rem 1.125rem 0.875rem !important;
+    }
+
+    .fc-restaurant-card-actions.mud-card-actions {
+        padding: 0.875rem 1.125rem 1rem !important;
+    }
+
+    .fc-restaurant-card-media {
+        height: 148px;
+    }
+}
+
+@media (min-width: 960px) {
+    .fc-restaurant-card-media {
+        height: 176px;
+    }
+}
+

@@ -1,0 +1,476 @@
+@page "/admin/restaurants"
+@attribute [Authorize(Roles = "Admin")]
+@using FoodConnect.UI.Services
+@using FoodConnect.UI.Shared
+@inject IRestaurantService RestaurantService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@inject NavigationManager Navigation
+@using MudBlazor
+@using System.Text.Json
+@using System.Linq
+
+<PageTitle>Restaurant Approvals - FoodConnect</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="page-enter fc-responsive-page">
+    <MudText Typo="Typo.h4" Class="mb-4 gradient-text" Style="font-weight: 800;">Restaurant Approvals</MudText>
+    
+    @* Debug info - remove this later *@
+    @if (_pendingRestaurants != null)
+    {
+        <MudAlert Severity="Severity.Info" Class="mb-4">
+            Found @_pendingRestaurants.Count pending restaurant(s)
+        </MudAlert>
+    }
+    
+    @if (_pendingRestaurants != null && _pendingRestaurants.Any())
+    {
+        <MudText Typo="Typo.h6" Class="mb-4" Style="font-weight: 700; color: #2c3e50;">Pending Approvals</MudText>
+        <MudTable Items="@_pendingRestaurants" Hover="true" Striped="true" Dense="true" Class="table-modern mb-4">
+            <HeaderContent>
+                <MudTh>Restaurant Name</MudTh>
+                <MudTh>Email</MudTh>
+                <MudTh>Address</MudTh>
+                <MudTh>Contact</MudTh>
+                <MudTh>Owner Name</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@GetRestaurantName(context)</MudTd>
+                <MudTd>@GetRestaurantEmail(context)</MudTd>
+                <MudTd>@GetRestaurantAddress(context)</MudTd>
+                <MudTd>
+                    @if (string.IsNullOrWhiteSpace(GetRestaurantPhone(context)))
+                    {
+                        <span class="mud-text-secondary">—</span>
+                    }
+                    else
+                    {
+                        <MudLink Href="@($"tel:{GetTelHref(GetRestaurantPhone(context))}")" Typo="Typo.body2">@GetRestaurantPhone(context)</MudLink>
+                    }
+                </MudTd>
+                <MudTd>@GetOwnerName(context)</MudTd>
+                <MudTd>
+                    <MudChip Size="Size.Small" Color="Color.Warning">Pending</MudChip>
+                </MudTd>
+                <MudTd>
+                    <MudStack Row="true" Spacing="2">
+                        <MudButton Variant="Variant.Filled" Color="Color.Success" Size="Size.Small" 
+                                   OnClick="@(() => ApproveRestaurant(GetRestaurantId(context)))">
+                            Approve
+                        </MudButton>
+                        <MudButton Variant="Variant.Filled" Color="Color.Error" Size="Size.Small" 
+                                   OnClick="@(() => RejectRestaurant(GetRestaurantId(context)))">
+                            Reject
+                        </MudButton>
+                    </MudStack>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+    else if (_pendingRestaurants != null)
+    {
+        <MudAlert Severity="Severity.Info">No pending restaurant approvals.</MudAlert>
+    }
+    else
+    {
+        <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+    }
+
+    @if (_allRestaurants != null && _allRestaurants.Any())
+    {
+        <MudText Typo="Typo.h6" Class="mb-4 mt-6" Style="font-weight: 700; color: #2c3e50;">All Restaurants</MudText>
+        <MudTable Items="@_allRestaurants" Hover="true" Striped="true" Dense="true" Class="table-modern">
+            <HeaderContent>
+                <MudTh>Restaurant Name</MudTh>
+                <MudTh>Email</MudTh>
+                <MudTh>Address</MudTh>
+                <MudTh>Contact</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>@GetRestaurantName(context)</MudTd>
+                <MudTd>@GetRestaurantEmail(context)</MudTd>
+                <MudTd>@GetRestaurantAddress(context)</MudTd>
+                <MudTd>
+                    @if (string.IsNullOrWhiteSpace(GetRestaurantPhone(context)))
+                    {
+                        <span class="mud-text-secondary">—</span>
+                    }
+                    else
+                    {
+                        <MudLink Href="@($"tel:{GetTelHref(GetRestaurantPhone(context))}")" Typo="Typo.body2">@GetRestaurantPhone(context)</MudLink>
+                    }
+                </MudTd>
+                <MudTd>
+                    <MudChip Size="Size.Small" Color="@GetStatusColor(GetRestaurantStatus(context))">
+                        @GetRestaurantStatus(context)
+                    </MudChip>
+                </MudTd>
+                <MudTd>
+                    <MudStack Row="true" Spacing="2">
+                        <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" 
+                                   OnClick="@(() => ViewRestaurantDetails(GetRestaurantId(context)))">
+                            View Details
+                        </MudButton>
+                        <MudButton Variant="Variant.Text" Color="Color.Info" Size="Size.Small" 
+                                   OnClick="@(() => EditRestaurant(GetRestaurantId(context)))">
+                            Edit
+                        </MudButton>
+                        @if (GetRestaurantStatus(context) == "Approved")
+                        {
+                            <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small" 
+                                       OnClick="@(() => RejectApprovedRestaurant(GetRestaurantId(context)))">
+                                Reject
+                            </MudButton>
+                        }
+                        <MudButton Variant="Variant.Text" Color="Color.Error" Size="Size.Small"
+                                   OnClick="@(() => DeleteRestaurant(GetRestaurantId(context)))">
+                            Delete
+                        </MudButton>
+                    </MudStack>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+</MudContainer>
+
+@code {
+    private List<object>? _pendingRestaurants;
+    private List<object>? _allRestaurants;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadRestaurants();
+    }
+
+    private async Task LoadRestaurants()
+    {
+        try
+        {
+            // First, try to get pending restaurants from the dedicated endpoint
+            var pendingResult = await RestaurantService.GetPendingRestaurantsAsync();
+            if (pendingResult?.Success == true && pendingResult.Data != null)
+            {
+                // Handle both array and single object responses
+                var jsonString = JsonSerializer.Serialize(pendingResult.Data);
+                var jsonElement = JsonSerializer.Deserialize<JsonElement>(jsonString);
+                
+                if (jsonElement.ValueKind == JsonValueKind.Array)
+                {
+                    _pendingRestaurants = JsonSerializer.Deserialize<List<object>>(jsonString) ?? new();
+                }
+                else
+                {
+                    _pendingRestaurants = new List<object> { pendingResult.Data };
+                }
+            }
+            else
+            {
+                _pendingRestaurants = new List<object>();
+                if (pendingResult != null && !pendingResult.Success)
+                {
+                    Snackbar.Add($"Error loading pending restaurants: {pendingResult.Message}", Severity.Warning);
+                }
+            }
+
+            // Get all restaurants (this works even if pending endpoint fails)
+            var allResult = await RestaurantService.GetRestaurantsAsync();
+            if (allResult?.Success == true && allResult.Data != null)
+            {
+                var jsonString = JsonSerializer.Serialize(allResult.Data);
+                var jsonElement = JsonSerializer.Deserialize<JsonElement>(jsonString);
+                
+                List<object> allRestaurantsList;
+                if (jsonElement.ValueKind == JsonValueKind.Array)
+                {
+                    allRestaurantsList = JsonSerializer.Deserialize<List<object>>(jsonString) ?? new();
+                }
+                else
+                {
+                    allRestaurantsList = new List<object> { allResult.Data };
+                }
+                
+                _allRestaurants = allRestaurantsList;
+                
+                // Fallback: If pending endpoint failed, filter pending restaurants from all restaurants
+                if (_pendingRestaurants == null || _pendingRestaurants.Count == 0)
+                {
+                    _pendingRestaurants = allRestaurantsList
+                        .Where(r => GetRestaurantStatus(r) == "Pending")
+                        .ToList();
+                    
+                    if (_pendingRestaurants.Count > 0)
+                    {
+                        Snackbar.Add($"Loaded {_pendingRestaurants.Count} pending restaurant(s) from all restaurants list", Severity.Info);
+                    }
+                }
+            }
+            else
+            {
+                _allRestaurants = new List<object>();
+            }
+            
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading restaurants: {ex.Message}", Severity.Error);
+            _pendingRestaurants = new List<object>();
+            _allRestaurants = new List<object>();
+        }
+    }
+
+    private async Task ApproveRestaurant(int restaurantId)
+    {
+        if (restaurantId == 0)
+        {
+            Snackbar.Add("Invalid restaurant ID", Severity.Error);
+            return;
+        }
+
+        var result = await RestaurantService.ApproveRestaurantAsync(restaurantId);
+        if (result?.Success == true)
+        {
+            Snackbar.Add("Restaurant approved successfully!", Severity.Success);
+            await LoadRestaurants();
+            StateHasChanged();
+        }
+        else
+        {
+            Snackbar.Add(result?.Message ?? "Failed to approve restaurant. Please check if you're logged in as Admin.", Severity.Error);
+        }
+    }
+
+    private async Task RejectRestaurant(int restaurantId)
+    {
+        var parameters = new DialogParameters
+        {
+            ["ContentText"] = "Are you sure you want to reject this restaurant enrollment?",
+            ["ButtonText"] = "Reject",
+            ["Color"] = Color.Error
+        };
+
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall };
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Confirm Rejection", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            if (restaurantId == 0)
+            {
+                Snackbar.Add("Invalid restaurant ID", Severity.Error);
+                return;
+            }
+
+            var rejectResult = await RestaurantService.RejectRestaurantAsync(restaurantId);
+            if (rejectResult?.Success == true)
+            {
+                Snackbar.Add("Restaurant rejected", Severity.Success);
+                await LoadRestaurants();
+                StateHasChanged();
+            }
+            else
+            {
+                Snackbar.Add(rejectResult?.Message ?? "Failed to reject restaurant. Please check if you're logged in as Admin.", Severity.Error);
+            }
+        }
+    }
+
+    private async Task ViewRestaurantDetails(int restaurantId)
+    {
+        var parameters = new DialogParameters
+        {
+            ["RestaurantId"] = restaurantId
+        };
+
+        var options = new DialogOptions 
+        { 
+            CloseButton = true, 
+            MaxWidth = MaxWidth.Medium, 
+            FullWidth = true 
+        };
+
+        var dialog = await DialogService.ShowAsync<RestaurantDetailsDialog>("Restaurant Details", parameters, options);
+        await dialog.Result;
+    }
+
+    private async Task EditRestaurant(int restaurantId)
+    {
+        var parameters = new DialogParameters
+        {
+            ["RestaurantId"] = restaurantId
+        };
+
+        var options = new DialogOptions 
+        { 
+            CloseButton = true, 
+            MaxWidth = MaxWidth.Medium, 
+            FullWidth = true 
+        };
+
+        var dialog = await DialogService.ShowAsync<EditRestaurantDialog>("Edit Restaurant", parameters, options);
+        var result = await dialog.Result;
+        
+        if (!result.Canceled)
+        {
+            await LoadRestaurants();
+            StateHasChanged();
+        }
+    }
+
+    private async Task RejectApprovedRestaurant(int restaurantId)
+    {
+        var parameters = new DialogParameters
+        {
+            ["ContentText"] = "Are you sure you want to reject this approved restaurant? The restaurant owner will be notified and will not be able to login.",
+            ["ButtonText"] = "Reject",
+            ["Color"] = Color.Error
+        };
+
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall };
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Confirm Rejection", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            if (restaurantId == 0)
+            {
+                Snackbar.Add("Invalid restaurant ID", Severity.Error);
+                return;
+            }
+
+            var rejectResult = await RestaurantService.RejectRestaurantAsync(restaurantId);
+            if (rejectResult?.Success == true)
+            {
+                Snackbar.Add("Restaurant rejected", Severity.Success);
+                await LoadRestaurants();
+                StateHasChanged();
+            }
+            else
+            {
+                Snackbar.Add(rejectResult?.Message ?? "Failed to reject restaurant. Please check if you're logged in as Admin.", Severity.Error);
+            }
+        }
+    }
+
+    private async Task DeleteRestaurant(int restaurantId)
+    {
+        var parameters = new DialogParameters
+        {
+            ["ContentText"] = "Are you sure you want to permanently delete this restaurant? This action cannot be undone.",
+            ["ButtonText"] = "Delete",
+            ["Color"] = Color.Error
+        };
+
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall };
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Confirm Deletion", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            if (restaurantId == 0)
+            {
+                Snackbar.Add("Invalid restaurant ID", Severity.Error);
+                return;
+            }
+
+            var deleteResult = await RestaurantService.DeleteRestaurantAsync(restaurantId);
+            if (deleteResult?.Success == true)
+            {
+                Snackbar.Add("Restaurant deleted successfully.", Severity.Success);
+                await LoadRestaurants();
+                StateHasChanged();
+            }
+            else
+            {
+                Snackbar.Add(deleteResult?.Message ?? "Failed to delete restaurant.", Severity.Error);
+            }
+        }
+    }
+
+    private int GetRestaurantId(object restaurant)
+    {
+        if (restaurant is JsonElement json)
+            return json.TryGetProperty("id", out var id) ? id.GetInt32() : 0;
+        return 0;
+    }
+
+    private string GetRestaurantName(object restaurant)
+    {
+        if (restaurant is JsonElement json)
+            return json.TryGetProperty("name", out var name) ? name.GetString() ?? "Unknown" : "Unknown";
+        return "Unknown";
+    }
+
+    private string GetRestaurantEmail(object restaurant)
+    {
+        if (restaurant is JsonElement json)
+            return json.TryGetProperty("email", out var email) ? email.GetString() ?? "" : "";
+        return "";
+    }
+
+    private string GetRestaurantAddress(object restaurant)
+    {
+        if (restaurant is JsonElement json)
+            return json.TryGetProperty("address", out var address) ? address.GetString() ?? "Not provided" : "Not provided";
+        return "Not provided";
+    }
+
+    private string GetRestaurantPhone(object restaurant)
+    {
+        if (restaurant is JsonElement json)
+        {
+            if (json.TryGetProperty("phone", out var phone) && phone.ValueKind == JsonValueKind.String)
+                return phone.GetString() ?? "";
+            if (json.TryGetProperty("Phone", out phone) && phone.ValueKind == JsonValueKind.String)
+                return phone.GetString() ?? "";
+        }
+        return "";
+    }
+
+    private static string GetTelHref(string phone) =>
+        string.IsNullOrWhiteSpace(phone) ? "#" : new string(phone.Where(c => char.IsDigit(c) || c == '+').ToArray());
+
+    private string GetOwnerName(object restaurant)
+    {
+        if (restaurant is JsonElement json && json.TryGetProperty("user", out var user))
+        {
+            return user.TryGetProperty("name", out var name) ? name.GetString() ?? "" : "";
+        }
+        return "";
+    }
+
+    private string GetRestaurantStatus(object restaurant)
+    {
+        if (restaurant is JsonElement json)
+        {
+            if (json.TryGetProperty("status", out var status))
+            {
+                var statusValue = status.GetInt32();
+                return statusValue switch
+                {
+                    1 => "Pending",
+                    2 => "Approved",
+                    3 => "Rejected",
+                    _ => "Unknown"
+                };
+            }
+        }
+        return "Unknown";
+    }
+
+    private Color GetStatusColor(string status)
+    {
+        return status switch
+        {
+            "Pending" => Color.Warning,
+            "Approved" => Color.Success,
+            "Rejected" => Color.Error,
+            _ => Color.Default
+        };
+    }
+}
+

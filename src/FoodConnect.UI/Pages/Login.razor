@@ -1,0 +1,153 @@
+@page "/login"
+@using FoodConnect.UI.Services
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+@using MudBlazor
+@using FoodConnect.Shared.DTOs
+
+<PageTitle>Login - FoodConnect</PageTitle>
+
+<div class="auth-background">
+    <div class="auth-shape auth-shape-1"></div>
+    <div class="auth-shape auth-shape-2"></div>
+    <div class="auth-shape auth-shape-3"></div>
+    <div class="auth-shape auth-shape-4"></div>
+</div>
+
+<div class="auth-container">
+    <MudPaper Elevation="0" Class="auth-card">
+        @if (_loading)
+        {
+            <div class="auth-loading">
+                <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Large" />
+            </div>
+        }
+        
+        <div class="auth-header">
+            <div class="auth-logo auth-logo-enhanced">
+                🍽️
+            </div>
+            <MudText Typo="Typo.h3" Class="auth-title">
+                Welcome Back!
+            </MudText>
+            <MudText Typo="Typo.body1" Class="auth-subtitle">
+                Sign in to continue to FoodConnect
+            </MudText>
+        </div>
+        
+        <EditForm Model="@_loginRequest" OnValidSubmit="@HandleLogin" Class="auth-form">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="fc-validation-summary" />
+            
+            <div class="auth-input-wrapper">
+                <MudTextField @bind-Value="_loginRequest.Email" 
+                             Label="Email Address" 
+                             Variant="Variant.Outlined" 
+                             FullWidth="true" 
+                             Class="auth-input auth-input-enhanced"
+                             Adornment="Adornment.Start"
+                             AdornmentIcon="@Icons.Material.Filled.Email"
+                             InputType="InputType.Email"
+                             Style="border-radius: 12px;" />
+            </div>
+            
+            <div class="auth-input-wrapper">
+                <MudTextField @bind-Value="_loginRequest.Password" 
+                             Label="Password" 
+                             Variant="Variant.Outlined" 
+                             InputType="InputType.Password" 
+                             FullWidth="true" 
+                             Class="auth-input auth-input-enhanced"
+                             Adornment="Adornment.Start"
+                             AdornmentIcon="@Icons.Material.Filled.Lock"
+                             Style="border-radius: 12px;" />
+            </div>
+            
+            <MudButton ButtonType="ButtonType.Submit" 
+                     Variant="Variant.Filled" 
+                     Color="Color.Primary" 
+                     FullWidth="true"
+                     Class="auth-button auth-button-enhanced"
+                     StartIcon="@Icons.Material.Filled.Login"
+                     Disabled="@_loading"
+                     Style="font-weight: 700; letter-spacing: 0.5px; text-transform: none;">
+                @if (_loading)
+                {
+                    <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
+                    <MudText Class="ms-2">Signing in...</MudText>
+                }
+                else
+                {
+                    <span>Sign In</span>
+                }
+            </MudButton>
+        </EditForm>
+        
+        <div class="auth-link auth-link-enhanced">
+            <MudText Typo="Typo.body2">
+                Don't have an account? <MudLink Href="/register" Class="auth-link-text">Create one here</MudLink>
+            </MudText>
+        </div>
+        
+        <div class="auth-link auth-link-enhanced" style="margin-top: 20px;">
+            <MudLink Href="/forgot-password" Class="auth-link-text">
+                <MudIcon Icon="@Icons.Material.Filled.LockReset" Size="Size.Small" Style="margin-right: 6px; vertical-align: middle;" />
+                Forgot Password?
+            </MudLink>
+        </div>
+    </MudPaper>
+</div>
+
+@code {
+    private LoginRequest _loginRequest = new();
+    private bool _loading = false;
+
+    private async Task HandleLogin()
+    {
+        _loading = true;
+        StateHasChanged();
+        
+        try
+        {
+            var result = await AuthService.LoginAsync(_loginRequest);
+            if (result?.Success == true)
+            {
+                Snackbar.Add("Login successful! Welcome back! 🎉", Severity.Success);
+                await Task.Delay(500); // Small delay for better UX
+
+                var role = result.Data?.Role;
+
+                // Redirect user based on their role
+                if (string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Admin home: Admin Dashboard
+                    Navigation.NavigateTo("/admin/dashboard", forceLoad: true);
+                }
+                else if (string.Equals(role, "Restaurant", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Restaurant home: Dashboard (which is mapped to "/")
+                    Navigation.NavigateTo("/", forceLoad: true);
+                }
+                else
+                {
+                    // Customer home: Browse Restaurants page ("/")
+                    Navigation.NavigateTo("/", forceLoad: true);
+                }
+            }
+            else
+            {
+                Snackbar.Add(result?.Message ?? "Login failed. Please check your email and password.", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+            StateHasChanged();
+        }
+    }
+}

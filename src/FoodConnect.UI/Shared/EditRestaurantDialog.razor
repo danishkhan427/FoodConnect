@@ -1,0 +1,172 @@
+@using FoodConnect.UI.Services
+@inject IRestaurantService RestaurantService
+@inject ISnackbar Snackbar
+@using MudBlazor
+@using FoodConnect.Shared.DTOs
+@using System.Text.Json
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">Edit Restaurant</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_loading)
+        {
+            <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+        }
+        else if (_restaurant != null)
+        {
+            <EditForm Model="@_updateRequest" OnValidSubmit="@HandleUpdate">
+                <DataAnnotationsValidator />
+                <MudTextField @bind-Value="_updateRequest.Name" 
+                            Label="Restaurant Name" 
+                            Variant="Variant.Outlined" 
+                            Required="true"
+                            RequiredError="Restaurant name is required"
+                            FullWidth="true" 
+                            Class="mb-4" />
+                <MudTextField @bind-Value="_updateRequest.Email" 
+                            Label="Email" 
+                            Variant="Variant.Outlined" 
+                            Required="true"
+                            RequiredError="Email is required"
+                            InputType="InputType.Email"
+                            FullWidth="true" 
+                            Class="mb-4" />
+                <MudTextField @bind-Value="_updateRequest.Address" 
+                            Label="Address" 
+                            Variant="Variant.Outlined" 
+                            Required="true"
+                            RequiredError="Address is required"
+                            Lines="3"
+                            FullWidth="true" 
+                            Class="mb-4" />
+                <MudTextField @bind-Value="_updateRequest.Phone" 
+                            Label="Contact number" 
+                            Variant="Variant.Outlined" 
+                            InputType="InputType.Telephone"
+                            Required="true"
+                            RequiredError="Contact number is required"
+                            HelperText="10–15 digits"
+                            FullWidth="true" 
+                            Class="mb-4" />
+                <MudSelect @bind-Value="_updateRequest.Status" 
+                          Label="Status" 
+                          Variant="Variant.Outlined" 
+                          FullWidth="true" 
+                          Class="mb-4">
+                    <MudSelectItem Value="1">Pending</MudSelectItem>
+                    <MudSelectItem Value="2">Approved</MudSelectItem>
+                    <MudSelectItem Value="3">Rejected</MudSelectItem>
+                </MudSelect>
+                <MudButton ButtonType="ButtonType.Submit" 
+                          Variant="Variant.Filled" 
+                          Color="Color.Primary" 
+                          FullWidth="true"
+                          Disabled="@_submitting">
+                    @if (_submitting)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                        <span>Saving...</span>
+                    }
+                    else
+                    {
+                        <span>Save Changes</span>
+                    }
+                </MudButton>
+            </EditForm>
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Error">Restaurant details not found.</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Color="Color.Default">Cancel</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] MudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public int RestaurantId { get; set; }
+
+    private object? _restaurant;
+    private UpdateRestaurantRequest _updateRequest = new();
+    private bool _loading = true;
+    private bool _submitting = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadRestaurantDetails();
+    }
+
+    private async Task LoadRestaurantDetails()
+    {
+        _loading = true;
+        try
+        {
+            var result = await RestaurantService.GetRestaurantByIdAsync(RestaurantId);
+            if (result?.Success == true && result.Data != null)
+            {
+                _restaurant = result.Data;
+                
+                // Extract restaurant data from JSON
+                if (_restaurant is JsonElement json)
+                {
+                    _updateRequest.Name = json.TryGetProperty("name", out var name) ? name.GetString() ?? "" : "";
+                    _updateRequest.Email = json.TryGetProperty("email", out var email) ? email.GetString() ?? "" : "";
+                    _updateRequest.Address = json.TryGetProperty("address", out var address) ? address.GetString() ?? "" : "";
+                    _updateRequest.Phone = json.TryGetProperty("phone", out var phone) ? phone.GetString() ?? ""
+                        : json.TryGetProperty("Phone", out phone) ? phone.GetString() ?? "" : "";
+                    _updateRequest.Status = json.TryGetProperty("status", out var status) ? status.GetInt32() : 2;
+                }
+            }
+            else
+            {
+                Snackbar.Add(result?.Message ?? "Failed to load restaurant details.", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading restaurant details: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task HandleUpdate()
+    {
+        _submitting = true;
+        try
+        {
+            var result = await RestaurantService.UpdateRestaurantAsync(RestaurantId, _updateRequest);
+            if (result?.Success == true)
+            {
+                Snackbar.Add("Restaurant updated successfully!", Severity.Success);
+                MudDialog.Close(DialogResult.Ok(true));
+            }
+            else
+            {
+                Snackbar.Add(result?.Message ?? "Failed to update restaurant.", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error updating restaurant: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _submitting = false;
+            StateHasChanged();
+        }
+    }
+
+    private void Cancel()
+    {
+        MudDialog.Cancel();
+    }
+}
+

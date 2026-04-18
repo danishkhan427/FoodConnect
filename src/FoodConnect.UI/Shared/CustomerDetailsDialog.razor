@@ -1,0 +1,346 @@
+@using FoodConnect.UI.Services
+@inject IUserService UserService
+@inject IOrderService OrderService
+@inject ISnackbar Snackbar
+@using MudBlazor
+@using System.Text.Json
+@using System.Linq
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">Customer Details</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_loading)
+        {
+            <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+        }
+        else if (_customerData != null)
+        {
+            <MudGrid>
+                <MudItem xs="12">
+                    <MudText Typo="Typo.h5" Class="mb-4">@GetCustomerName(_customerData)</MudText>
+                </MudItem>
+                
+                <MudItem xs="12" md="6">
+                    <MudPaper Elevation="1" Class="pa-4 mb-4">
+                        <MudText Typo="Typo.h6" Class="mb-3">Personal Information</MudText>
+                        <MudText Typo="Typo.body1" Class="mb-2">
+                            <strong>Name:</strong> @GetCustomerName(_customerData)
+                        </MudText>
+                        <MudText Typo="Typo.body1" Class="mb-2">
+                            <strong>Email:</strong> @GetCustomerEmail(_customerData)
+                        </MudText>
+                        <MudText Typo="Typo.body1" Class="mb-2">
+                            <strong>Customer ID:</strong> @GetCustomerId(_customerData)
+                        </MudText>
+                        <MudText Typo="Typo.body1">
+                            <strong>Registered:</strong> @GetFormattedDate(_customerData, "createdAt")
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+                
+                <MudItem xs="12" md="6">
+                    <MudPaper Elevation="1" Class="pa-4 mb-4">
+                        <MudText Typo="Typo.h6" Class="mb-3">Account Statistics</MudText>
+                        <MudText Typo="Typo.body1" Class="mb-2">
+                            <strong>Total Orders:</strong> 
+                            <MudChip Size="Size.Small" Color="Color.Info" Variant="Variant.Filled" Class="ml-2">
+                                @GetTotalOrders(_customerData)
+                            </MudChip>
+                        </MudText>
+                        <MudText Typo="Typo.body1" Class="mb-2">
+                            <strong>Total Reviews:</strong> 
+                            <MudChip Size="Size.Small" Color="Color.Success" Variant="Variant.Filled" Class="ml-2">
+                                @GetTotalReviews(_customerData)
+                            </MudChip>
+                        </MudText>
+                        <MudText Typo="Typo.body1">
+                            <strong>Account Balance:</strong> 
+                            <MudChip Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled" Class="ml-2">
+                                Rs. @GetCoinBalance(_customerData).ToString("F2")
+                            </MudChip>
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+
+                @if (GetOrdersList(_customerData).Any())
+                {
+                    <MudItem xs="12">
+                        <MudPaper Elevation="2" Class="pa-4 mb-4">
+                            <MudText Typo="Typo.h6" Class="mb-3">Recent Orders</MudText>
+                            <MudTable Items="@GetOrdersList(_customerData)" Hover="true" Dense="true" Class="table-modern">
+                                <HeaderContent>
+                                    <MudTh>Order ID</MudTh>
+                                    <MudTh>Restaurant</MudTh>
+                                    <MudTh>Amount</MudTh>
+                                    <MudTh>Status</MudTh>
+                                    <MudTh>Date</MudTh>
+                                </HeaderContent>
+                                <RowTemplate>
+                                    <MudTd>@GetOrderId(context)</MudTd>
+                                    <MudTd>@GetOrderRestaurantName(context)</MudTd>
+                                    <MudTd>Rs. @GetOrderAmount(context).ToString("F2")</MudTd>
+                                    <MudTd>
+                                        <MudChip Size="Size.Small" Color="@GetOrderStatusColor(GetOrderStatus(context))">
+                                            @GetOrderStatus(context)
+                                        </MudChip>
+                                    </MudTd>
+                                    <MudTd>@GetOrderDate(context)</MudTd>
+                                </RowTemplate>
+                            </MudTable>
+                        </MudPaper>
+                    </MudItem>
+                }
+
+                @if (GetReviewsList(_customerData).Any())
+                {
+                    <MudItem xs="12">
+                        <MudPaper Elevation="2" Class="pa-4">
+                            <MudText Typo="Typo.h6" Class="mb-3">Recent Reviews</MudText>
+                            <MudTable Items="@GetReviewsList(_customerData)" Hover="true" Dense="true" Class="table-modern">
+                                <HeaderContent>
+                                    <MudTh>Dish</MudTh>
+                                    <MudTh>Rating</MudTh>
+                                    <MudTh>Comment</MudTh>
+                                    <MudTh>Date</MudTh>
+                                </HeaderContent>
+                                <RowTemplate>
+                                    <MudTd>@GetReviewDishName(context)</MudTd>
+                                    <MudTd>
+                                        <MudRating ReadOnly="true" Value="@GetReviewRating(context)" />
+                                    </MudTd>
+                                    <MudTd>@GetReviewComment(context)</MudTd>
+                                    <MudTd>@GetReviewDate(context)</MudTd>
+                                </RowTemplate>
+                            </MudTable>
+                        </MudPaper>
+                    </MudItem>
+                }
+            </MudGrid>
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Error">Failed to load customer details.</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Close">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] MudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public int CustomerId { get; set; }
+
+    private object? _customerData;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCustomerDetails();
+    }
+
+    private async Task LoadCustomerDetails()
+    {
+        try
+        {
+            _loading = true;
+            var result = await UserService.GetCustomerByIdAsync(CustomerId);
+            
+            if (result?.Success == true && result.Data != null)
+            {
+                _customerData = result.Data;
+            }
+            else
+            {
+                Snackbar.Add($"Error loading customer details: {result?.Message ?? "Unknown error"}", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading customer details: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private int GetCustomerId(object customer)
+    {
+        if (customer is JsonElement json)
+            return json.TryGetProperty("id", out var id) ? id.GetInt32() : 0;
+        return 0;
+    }
+
+    private string GetCustomerName(object customer)
+    {
+        if (customer is JsonElement json)
+            return json.TryGetProperty("name", out var name) ? name.GetString() ?? "Unknown" : "Unknown";
+        return "Unknown";
+    }
+
+    private string GetCustomerEmail(object customer)
+    {
+        if (customer is JsonElement json)
+            return json.TryGetProperty("email", out var email) ? email.GetString() ?? "" : "";
+        return "";
+    }
+
+    private int GetTotalOrders(object customer)
+    {
+        if (customer is JsonElement json)
+            return json.TryGetProperty("totalOrders", out var orders) ? orders.GetInt32() : 0;
+        return 0;
+    }
+
+    private int GetTotalReviews(object customer)
+    {
+        if (customer is JsonElement json)
+            return json.TryGetProperty("totalReviews", out var reviews) ? reviews.GetInt32() : 0;
+        return 0;
+    }
+
+    private decimal GetCoinBalance(object customer)
+    {
+        if (customer is JsonElement json)
+            return json.TryGetProperty("coinBalance", out var balance) ? balance.GetDecimal() : 0;
+        return 0;
+    }
+
+    private string GetFormattedDate(object customer, string propertyName)
+    {
+        if (customer is JsonElement json && json.TryGetProperty(propertyName, out var dateProp))
+        {
+            return DateTimeDisplayHelper.FormatPakistan(dateProp);
+        }
+        return "N/A";
+    }
+
+    private List<object> GetOrdersList(object customer)
+    {
+        if (customer is JsonElement json && json.TryGetProperty("orders", out var orders) && orders.ValueKind == JsonValueKind.Array)
+        {
+            var ordersList = new List<object>();
+            foreach (var order in orders.EnumerateArray())
+            {
+                ordersList.Add(order);
+            }
+            return ordersList;
+        }
+        return new List<object>();
+    }
+
+    private List<object> GetReviewsList(object customer)
+    {
+        if (customer is JsonElement json && json.TryGetProperty("reviews", out var reviews) && reviews.ValueKind == JsonValueKind.Array)
+        {
+            var reviewsList = new List<object>();
+            foreach (var review in reviews.EnumerateArray())
+            {
+                reviewsList.Add(review);
+            }
+            return reviewsList;
+        }
+        return new List<object>();
+    }
+
+    private int GetOrderId(object order)
+    {
+        if (order is JsonElement json)
+            return json.TryGetProperty("id", out var id) ? id.GetInt32() : 0;
+        return 0;
+    }
+
+    private string GetOrderRestaurantName(object order)
+    {
+        if (order is JsonElement json)
+            return json.TryGetProperty("restaurantName", out var name) ? name.GetString() ?? "Unknown" : "Unknown";
+        return "Unknown";
+    }
+
+    private decimal GetOrderAmount(object order)
+    {
+        if (order is JsonElement json)
+            return json.TryGetProperty("totalAmount", out var amount) ? amount.GetDecimal() : 0;
+        return 0;
+    }
+
+    private string GetOrderStatus(object order)
+    {
+        if (order is JsonElement json && json.TryGetProperty("status", out var status))
+        {
+            var statusValue = status.GetInt32();
+            return statusValue switch
+            {
+                1 => "Pending",
+                2 => "Preparing",
+                3 => "Delivered",
+                4 => "Cancelled",
+                _ => "Unknown"
+            };
+        }
+        return "Unknown";
+    }
+
+    private Color GetOrderStatusColor(string status)
+    {
+        return status switch
+        {
+            "Pending" => Color.Warning,
+            "Preparing" => Color.Info,
+            "Delivered" => Color.Success,
+            "Cancelled" => Color.Error,
+            _ => Color.Default
+        };
+    }
+
+    private string GetOrderDate(object order)
+    {
+        if (order is JsonElement json && json.TryGetProperty("createdAt", out var dateProp))
+        {
+            return DateTimeDisplayHelper.FormatPakistan(dateProp);
+        }
+        return "N/A";
+    }
+
+    private string GetReviewDishName(object review)
+    {
+        if (review is JsonElement json)
+            return json.TryGetProperty("dishName", out var name) ? name.GetString() ?? "Unknown" : "Unknown";
+        return "Unknown";
+    }
+
+    private int GetReviewRating(object review)
+    {
+        if (review is JsonElement json)
+            return json.TryGetProperty("rating", out var rating) ? rating.GetInt32() : 0;
+        return 0;
+    }
+
+    private string GetReviewComment(object review)
+    {
+        if (review is JsonElement json)
+        {
+            var comment = json.TryGetProperty("comment", out var commentProp) ? commentProp.GetString() ?? "" : "";
+            return string.IsNullOrEmpty(comment) ? "No comment" : (comment.Length > 50 ? comment.Substring(0, 50) + "..." : comment);
+        }
+        return "No comment";
+    }
+
+    private string GetReviewDate(object review)
+    {
+        if (review is JsonElement json && json.TryGetProperty("createdAt", out var dateProp))
+        {
+            return DateTimeDisplayHelper.FormatPakistan(dateProp);
+        }
+        return "N/A";
+    }
+
+    private void Close()
+    {
+        MudDialog.Close();
+    }
+}
+

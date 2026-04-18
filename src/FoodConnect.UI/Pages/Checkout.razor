@@ -1,0 +1,582 @@
+@page "/checkout"
+@using FoodConnect.UI.Services
+@inject ICartService CartService
+@inject IOrderService OrderService
+@inject IReviewService ReviewService
+@inject IAuthService AuthService
+@inject IDishService DishService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@using MudBlazor
+@using System.Text.Json
+
+<PageTitle>Checkout - FoodConnect</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="page-enter fc-responsive-page">
+    @if (CartService.GetTotalItems() == 0)
+    {
+        <MudAlert Severity="Severity.Warning" Class="my-4">
+            Your cart is empty. <MudLink Href="/">Browse restaurants</MudLink> to add items.
+        </MudAlert>
+    }
+    else
+    {
+        <!-- Page header -->
+        <div style="margin-bottom: 32px; text-align: center;">
+            <MudText Typo="Typo.h4" Class="gradient-text mb-1" Style="font-weight: 800; letter-spacing: -0.5px;">
+                Checkout
+            </MudText>
+            <MudText Typo="Typo.body1" Style="color: #666;">
+                Review your order and confirm your delivery details.
+            </MudText>
+        </div>
+        
+        <MudGrid GutterSize="3">
+            <MudItem xs="12" md="5">
+                <!-- Order Summary with pricing breakdown -->
+                <MudPaper Elevation="3" Class="pa-4 mb-4" Style="border-radius: 20px; background: linear-gradient(135deg, rgba(123,31,162,0.04), rgba(255,111,0,0.04)); box-shadow: 0 8px 24px rgba(0,0,0,0.06); position: sticky; top: 88px;">
+                    <MudText Typo="Typo.h6" Class="mb-3">Order Summary</MudText>
+                    @foreach (var item in CartService.GetCartItems())
+                    {
+                        <MudGrid Class="mb-2">
+                            <MudItem xs="8">
+                                <MudText>@item.DishName x @item.Quantity</MudText>
+                                @if (item.DiscountPercentage.HasValue && item.DiscountPercentage.Value > 0)
+                                {
+                                    <MudText Typo="Typo.caption" Style="color: #2e7d32;">
+                                        @item.DiscountPercentage.Value.ToString("F0")% off
+                                    </MudText>
+                                }
+                            </MudItem>
+                            <MudItem xs="4" Style="text-align: right;">
+                                <MudText>Rs. @item.GetItemTotal().ToString("F2")</MudText>
+                            </MudItem>
+                        </MudGrid>
+                    }
+
+                    <MudDivider Class="my-3" />
+
+                    <!-- Promo code entry -->
+                    <MudGrid Class="mb-2" AlignItems="Center">
+                        <MudItem xs="8">
+                            <MudText Typo="Typo.body2" Class="mb-1"><strong>Have a promo code?</strong></MudText>
+                            <MudTextField @bind-Value="_promoCode"
+                                          Placeholder="Enter promo code"
+                                          Variant="Variant.Outlined"
+                                          Dense="true"
+                                          FullWidth="true" />
+                        </MudItem>
+                        <MudItem xs="4" Style="text-align: right;">
+                            <MudButton Variant="Variant.Outlined"
+                                       Color="Color.Primary"
+                                       Disabled="_isApplyingCoupon || string.IsNullOrWhiteSpace(_promoCode)"
+                                       OnClick="ApplyCoupon">
+                                Apply
+                            </MudButton>
+                        </MudItem>
+                    </MudGrid>
+
+                    <MudDivider Class="my-3" />
+
+                    <!-- Pricing breakdown -->
+                    <MudGrid Class="mb-1">
+                        <MudItem xs="8">
+                            <MudText>Subtotal</MudText>
+                        </MudItem>
+                        <MudItem xs="4" Style="text-align: right;">
+                            <MudText>Rs. @GetSubtotal().ToString("F2")</MudText>
+                        </MudItem>
+                    </MudGrid>
+
+                    @if (GetDishDiscountTotal() > 0)
+                    {
+                        <MudGrid Class="mb-1">
+                            <MudItem xs="8">
+                                <MudText Style="color: #2e7d32;">Dish discounts</MudText>
+                            </MudItem>
+                            <MudItem xs="4" Style="text-align: right;">
+                                <MudText Style="color: #2e7d32;">- Rs. @GetDishDiscountTotal().ToString("F2")</MudText>
+                            </MudItem>
+                        </MudGrid>
+                    }
+
+                    @if (_couponDiscount > 0)
+                    {
+                        <MudGrid Class="mb-1">
+                            <MudItem xs="8">
+                                <MudText Style="color: #2e7d32;">Coupon discount</MudText>
+                            </MudItem>
+                            <MudItem xs="4" Style="text-align: right;">
+                                <MudText Style="color: #2e7d32;">- Rs. @_couponDiscount.ToString("F2")</MudText>
+                            </MudItem>
+                        </MudGrid>
+                    }
+
+                    <MudGrid Class="mb-1">
+                        <MudItem xs="8">
+                            <MudText>Delivery fee</MudText>
+                        </MudItem>
+                        <MudItem xs="4" Style="text-align: right;">
+                            <MudText>Rs. @GetDeliveryFee().ToString("F2")</MudText>
+                        </MudItem>
+                    </MudGrid>
+
+                    <MudDivider Class="my-2" />
+
+                    <MudGrid>
+                        <MudItem xs="8">
+                            <MudText Typo="Typo.h6">Final total</MudText>
+                        </MudItem>
+                        <MudItem xs="4" Style="text-align: right;">
+                            <MudText Typo="Typo.h6" Style="font-weight: 700; color: #2e7d32;">
+                                Rs. @GetFinalTotal().ToString("F2")
+                            </MudText>
+                        </MudItem>
+                    </MudGrid>
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12" md="7">
+                <!-- Customer Information Form -->
+                <MudPaper Elevation="3" Class="pa-4" Style="border-radius: 20px; box-shadow: 0 8px 24px rgba(0,0,0,0.06);">
+                    <MudText Typo="Typo.h6" Class="mb-4">Delivery Information</MudText>
+                    
+                    <EditForm Model="@_checkoutForm" OnValidSubmit="@ConfirmAndPlaceOrder">
+                        <DataAnnotationsValidator />
+                        
+                        <MudTextField @bind-Value="_checkoutForm.FullName" 
+                                     Label="Full Name" 
+                                     Variant="Variant.Outlined" 
+                                     Required="true" 
+                                     RequiredError="Full name is required"
+                                     FullWidth="true" 
+                                     Class="mb-4" />
+                        
+                        <MudTextField @bind-Value="_checkoutForm.Address" 
+                                     Label="Delivery Address" 
+                                     Variant="Variant.Outlined" 
+                                     Required="true" 
+                                     RequiredError="Address is required"
+                                     Lines="3"
+                                     FullWidth="true" 
+                                     Class="mb-4" />
+                        
+                        <MudTextField @bind-Value="_checkoutForm.Phone" 
+                                     Label="Phone Number" 
+                                     Variant="Variant.Outlined" 
+                                     Required="true" 
+                                     RequiredError="Phone number is required"
+                                     FullWidth="true" 
+                                     Class="mb-4" />
+                        
+                        <MudTextField @bind-Value="_checkoutForm.SpecialInstructions" 
+                                     Label="Special Instructions (Optional)" 
+                                     Variant="Variant.Outlined" 
+                                     Lines="3"
+                                     FullWidth="true" 
+                                     Class="mb-4" />
+                        
+                        <MudStack Row="true" Spacing="1">
+                        <MudButton ButtonType="ButtonType.Submit" 
+                                  Variant="Variant.Filled" 
+                                  Color="Color.Primary" 
+                                  FullWidth="true"
+                                  Class="animated-button"
+                                  Disabled="@_placingOrder">
+                            @if (_placingOrder)
+                            {
+                                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                                <span>Placing Order...</span>
+                            }
+                            else
+                            {
+                                <span>Place Order</span>
+                            }
+                        </MudButton>
+                            <MudButton Variant="Variant.Outlined"
+                                       Color="Color.Error"
+                                       FullWidth="true"
+                                       Disabled="@_placingOrder"
+                                       OnClick="CancelAndClearCart">
+                                Cancel and Clear Cart
+                            </MudButton>
+                        </MudStack>
+                    </EditForm>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    }
+</MudContainer>
+
+@code {
+    private CheckoutFormModel _checkoutForm = new();
+    private bool _placingOrder = false;
+    private string _promoCode = string.Empty;
+    private bool _isApplyingCoupon = false;
+    private decimal _couponDiscount = 0m;
+
+    public class CheckoutFormModel
+    {
+        public string FullName { get; set; } = string.Empty;
+        public string Address { get; set; } = string.Empty;
+        public string Phone { get; set; } = string.Empty;
+        public string? SpecialInstructions { get; set; }
+    }
+
+    protected override void OnInitialized()
+    {
+        if (CartService.GetTotalItems() == 0)
+        {
+            Navigation.NavigateTo("/");
+        }
+        
+        if (!AuthService.IsAuthenticated() || AuthService.GetUserRole() != "Customer")
+        {
+            Snackbar.Add("Please login as a customer to place an order", Severity.Warning);
+            Navigation.NavigateTo("/login");
+        }
+    }
+
+    private decimal GetSubtotal()
+    {
+        var items = CartService.GetCartItems();
+        return items.Sum(i => i.Price * i.Quantity);
+    }
+
+    private decimal GetDiscountedSubtotal()
+    {
+        return CartService.GetTotalAmount();
+    }
+
+    private decimal GetDishDiscountTotal()
+    {
+        var subtotal = GetSubtotal();
+        var discounted = GetDiscountedSubtotal();
+        return subtotal - discounted;
+    }
+
+    private decimal GetDeliveryFee()
+    {
+        // For now, keep delivery free; easy to change later.
+        return 0m;
+    }
+
+    private decimal GetFinalTotal()
+    {
+        var total = GetDiscountedSubtotal() - _couponDiscount + GetDeliveryFee();
+        return total < 0 ? 0 : total;
+    }
+
+    private void CancelAndClearCart()
+    {
+        CartService.ClearCart();
+        Snackbar.Add("Your cart has been cleared.", Severity.Info);
+        Navigation.NavigateTo("/");
+    }
+
+    private async Task ApplyCoupon()
+    {
+        if (_isApplyingCoupon)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_promoCode))
+        {
+            Snackbar.Add("Please enter a promo code.", Severity.Info);
+            return;
+        }
+
+        _isApplyingCoupon = true;
+
+        try
+        {
+            var code = _promoCode.Trim().ToUpperInvariant();
+            var cartItems = CartService.GetCartItems();
+
+            var applicableItems = cartItems.Where(i =>
+                !string.IsNullOrWhiteSpace(i.PromoCode) &&
+                string.Equals(i.PromoCode!.Trim().ToUpperInvariant(), code, StringComparison.Ordinal));
+
+            if (!applicableItems.Any())
+            {
+                _couponDiscount = 0m;
+                Snackbar.Add("This promo code does not apply to any items in your cart.", Severity.Warning);
+                return;
+            }
+
+            var discount = applicableItems.Sum(i =>
+            {
+                var pct = i.PromoDiscountPercentage ?? 0m;
+                if (pct <= 0) return 0m;
+                var baseAmount = i.GetDiscountedPrice() * i.Quantity;
+                return baseAmount * (pct / 100m);
+            });
+
+            _couponDiscount = discount < 0 ? 0 : Math.Round(discount, 2, MidpointRounding.AwayFromZero);
+            Snackbar.Add($"Promo code applied. You saved Rs. {_couponDiscount:F2}.", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+        _couponDiscount = 0m;
+            Snackbar.Add($"Failed to apply promo code: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+        _isApplyingCoupon = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task ConfirmAndPlaceOrder()
+    {
+        // Show a simple confirmation dialog before placing the order
+        var restaurantName = CartService.GetRestaurantName() ?? "this restaurant";
+        var message = $"You are about to place an order of Rs. {GetFinalTotal():F2} from {restaurantName}.\n\nDeliver to:\n{_checkoutForm.FullName}\n{_checkoutForm.Address}\nPhone: {_checkoutForm.Phone}";
+
+        bool? confirmed = await DialogService.ShowMessageBox(
+            "Confirm your order",
+            message,
+            yesText: "Place order",
+            cancelText: "Cancel",
+            options: new DialogOptions { CloseOnEscapeKey = true });
+
+        if (confirmed == true)
+        {
+            await PlaceOrderInternal();
+        }
+    }
+
+    private async Task PlaceOrderInternal()
+    {
+        if (CartService.GetTotalItems() == 0)
+        {
+            Snackbar.Add("Your cart is empty", Severity.Warning);
+            return;
+        }
+
+        if (!AuthService.IsAuthenticated())
+        {
+            Snackbar.Add("Please login to place an order", Severity.Warning);
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        try
+        {
+            _placingOrder = true;
+            StateHasChanged();
+
+            var cartItems = CartService.GetCartItems();
+            var restaurantId = CartService.GetRestaurantId();
+            
+            if (!restaurantId.HasValue)
+            {
+                Snackbar.Add("Invalid restaurant", Severity.Error);
+                return;
+            }
+
+            // Validate dish availability before placing order
+            var validationResult = await ValidateCartItemsAsync(cartItems, restaurantId.Value);
+            if (!validationResult.IsValid)
+            {
+                // Remove unavailable dishes from cart
+                foreach (var unavailableDishId in validationResult.UnavailableDishIds)
+                {
+                    CartService.RemoveFromCart(unavailableDishId);
+                }
+
+                if (validationResult.UnavailableDishNames.Any())
+                {
+                    var dishNames = string.Join(", ", validationResult.UnavailableDishNames);
+                    Snackbar.Add($"The following dishes are no longer available and have been removed from your cart: {dishNames}", Severity.Warning);
+                }
+
+                // If cart is now empty after removing unavailable items
+                if (CartService.GetTotalItems() == 0)
+                {
+                    Snackbar.Add("All items in your cart are no longer available. Please add new items.", Severity.Info);
+                    Navigation.NavigateTo("/");
+                    return;
+                }
+
+                // Refresh the page to show updated cart
+                StateHasChanged();
+                return;
+            }
+
+            var orderItems = cartItems.Select(item => new
+            {
+                DishId = item.DishId,
+                Quantity = item.Quantity
+            }).ToList();
+
+            var orderRequest = new
+            {
+                RestaurantId = restaurantId.Value,
+                Items = orderItems,
+                FullName = _checkoutForm.FullName,
+                Address = _checkoutForm.Address,
+                Phone = _checkoutForm.Phone,
+                SpecialInstructions = _checkoutForm.SpecialInstructions,
+                PromoCode = string.IsNullOrWhiteSpace(_promoCode) ? null : _promoCode.Trim().ToUpperInvariant()
+            };
+
+            var result = await OrderService.CreateOrderAsync(orderRequest);
+            
+            if (result?.Success == true)
+            {
+                Snackbar.Add("Order placed successfully!", Severity.Success);
+                CartService.ClearCart();
+                
+                // Show review dialog
+                await ShowReviewDialog();
+                
+                Navigation.NavigateTo("/");
+            }
+            else
+            {
+                var errorMessage = result?.Message ?? "Failed to place order";
+                
+                // Show detailed error if available
+                if (result?.Errors != null && result.Errors.Any())
+                {
+                    // Show first error (most relevant)
+                    var firstError = result.Errors.First();
+                    if (firstError.Length > 200)
+                    {
+                        firstError = firstError.Substring(0, 200) + "...";
+                    }
+                    errorMessage = $"{errorMessage}\n{firstError}";
+                }
+                
+                Snackbar.Add(errorMessage, Severity.Error);
+                
+                // If it's a migration error, show a more user-friendly message
+                if (errorMessage.Contains("migration") || errorMessage.Contains("column") || errorMessage.Contains("FullName") || errorMessage.Contains("Address"))
+                {
+                    Snackbar.Add("Database update required. Please contact the administrator.", Severity.Warning);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error placing order: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _placingOrder = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task ShowReviewDialog()
+    {
+        var cartItems = CartService.GetCartItems();
+        var dishIds = cartItems.Select(item => item.DishId).ToList();
+        
+        var parameters = new DialogParameters
+        {
+            ["RestaurantId"] = CartService.GetRestaurantId(),
+            ["RestaurantName"] = CartService.GetRestaurantName(),
+            ["DishIds"] = dishIds
+        };
+
+        var options = new DialogOptions 
+        { 
+            CloseButton = true, 
+            MaxWidth = MaxWidth.Medium, 
+            FullWidth = true 
+        };
+
+        var dialog = await DialogService.ShowAsync<ReviewDialog>("Rate Your Experience", parameters, options);
+        await dialog.Result;
+    }
+
+    private async Task<CartValidationResult> ValidateCartItemsAsync(List<CartItem> cartItems, int restaurantId)
+    {
+        var result = new CartValidationResult { IsValid = true, UnavailableDishIds = new List<int>(), UnavailableDishNames = new List<string>() };
+
+        try
+        {
+            // Get all dishes from the restaurant
+            var dishesResponse = await DishService.GetDishesAsync(restaurantId);
+            if (dishesResponse?.Success == true && dishesResponse.Data != null)
+            {
+                var jsonString = JsonSerializer.Serialize(dishesResponse.Data);
+                var dishesJson = JsonSerializer.Deserialize<JsonElement>(jsonString);
+                
+                List<JsonElement> dishesList = new();
+                if (dishesJson.ValueKind == JsonValueKind.Array)
+                {
+                    dishesList = dishesJson.EnumerateArray().ToList();
+                }
+                else if (dishesJson.ValueKind == JsonValueKind.Object)
+                {
+                    dishesList.Add(dishesJson);
+                }
+
+                // Create dictionaries of all dishes and available dishes by ID
+                var allDishes = new Dictionary<int, JsonElement>();
+                var availableDishes = new Dictionary<int, JsonElement>();
+                
+                foreach (var dish in dishesList)
+                {
+                    if (dish.TryGetProperty("id", out var idProp))
+                    {
+                        var dishId = idProp.GetInt32();
+                        allDishes[dishId] = dish;
+                        
+                        // Check if dish is available
+                        if (dish.TryGetProperty("status", out var statusProp))
+                        {
+                            var status = statusProp.GetInt32();
+                            // Status 1 = Available, Status 2 = Unavailable
+                            if (status == 1) // Available
+                            {
+                                availableDishes[dishId] = dish;
+                            }
+                        }
+                    }
+                }
+
+                // Check each cart item
+                foreach (var cartItem in cartItems)
+                {
+                    // If dish doesn't exist at all (deleted) or is not available
+                    if (!allDishes.ContainsKey(cartItem.DishId))
+                    {
+                        // Dish was deleted
+                        result.IsValid = false;
+                        result.UnavailableDishIds.Add(cartItem.DishId);
+                        result.UnavailableDishNames.Add(cartItem.DishName);
+                    }
+                    else if (!availableDishes.ContainsKey(cartItem.DishId))
+                    {
+                        // Dish exists but is unavailable
+                        result.IsValid = false;
+                        result.UnavailableDishIds.Add(cartItem.DishId);
+                        result.UnavailableDishNames.Add(cartItem.DishName);
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            // If validation fails, we'll let the backend handle it
+            // But we'll log the error
+            Console.WriteLine($"Error validating cart items: {ex.Message}");
+        }
+
+        return result;
+    }
+
+    private class CartValidationResult
+    {
+        public bool IsValid { get; set; }
+        public List<int> UnavailableDishIds { get; set; } = new();
+        public List<string> UnavailableDishNames { get; set; } = new();
+    }
+}
+

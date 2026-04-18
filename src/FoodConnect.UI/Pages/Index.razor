@@ -1,0 +1,708 @@
+@page "/"
+@using FoodConnect.UI.Services
+@inject IRestaurantService RestaurantService
+@inject IDishService DishService
+@inject IAuthService AuthService
+@inject ICoinService CoinService
+@inject NavigationManager Navigation
+@using MudBlazor
+@using System.Linq
+@using System.Text.Json
+
+<PageTitle>FoodConnect - Home</PageTitle>
+
+<MudContainer Class="page-enter fc-responsive-page">
+    <div style="margin-bottom: 40px; text-align: center;">
+        <MudText Typo="Typo.h2" Class="gradient-text mb-2" Style="font-weight: 800; letter-spacing: -1px;">
+            Welcome to FoodConnect
+        </MudText>
+        <MudText Typo="Typo.body1" Style="color: #666; font-size: 18px;">
+            Your gateway to delicious food experiences
+        </MudText>
+    </div>
+    
+    @if (!AuthService.IsAuthenticated())
+    {
+        <MudText Typo="Typo.h6" Class="mb-4">Please login or register to continue</MudText>
+    }
+    else if (AuthService.GetUserRole() == "Admin")
+    {
+        <div class="page-enter" style="margin-bottom: 40px;">
+            <MudText Typo="Typo.h3" Class="gradient-text mb-2" Style="font-weight: 800; letter-spacing: -0.5px;">
+                Admin Dashboard
+            </MudText>
+            <MudText Typo="Typo.body1" Style="color: #666; font-size: 18px;">
+                Manage your platform and oversee all operations
+            </MudText>
+        </div>
+        
+        <MudGrid Spacing="3" Class="mb-6">
+            <MudItem xs="12" sm="6" md="4">
+                <MudCard Class="restaurant-card animated-button" Elevation="4" Style="border-radius: 16px; overflow: hidden; cursor: pointer; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);" OnClick="@(() => Navigation.NavigateTo("/admin/dashboard"))">
+                    <MudCardContent Style="padding: 32px; text-align: center;">
+                        <MudIcon Icon="@Icons.Material.Filled.Dashboard" Size="Size.Large" Style="color: white; font-size: 56px; margin-bottom: 16px;" />
+                        <MudText Typo="Typo.h6" Style="color: white; font-weight: 700; margin-bottom: 8px;">
+                            Dashboard
+                        </MudText>
+                        <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.9);">
+                            View analytics and insights
+                        </MudText>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="4">
+                <MudCard Class="restaurant-card animated-button" Elevation="4" Style="border-radius: 16px; overflow: hidden; cursor: pointer; background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);" OnClick="@(() => Navigation.NavigateTo("/admin/restaurants"))">
+                    <MudCardContent Style="padding: 32px; text-align: center;">
+                        <MudIcon Icon="@Icons.Material.Filled.Restaurant" Size="Size.Large" Style="color: white; font-size: 56px; margin-bottom: 16px;" />
+                        <MudText Typo="Typo.h6" Style="color: white; font-weight: 700; margin-bottom: 8px;">
+                            Restaurants
+                        </MudText>
+                        <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.9);">
+                            Manage restaurant approvals
+                        </MudText>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="4">
+                <MudCard Class="restaurant-card animated-button" Elevation="4" Style="border-radius: 16px; overflow: hidden; cursor: pointer; background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);" OnClick="@(() => Navigation.NavigateTo("/admin/customers"))">
+                    <MudCardContent Style="padding: 32px; text-align: center;">
+                        <MudIcon Icon="@Icons.Material.Filled.People" Size="Size.Large" Style="color: white; font-size: 56px; margin-bottom: 16px;" />
+                        <MudText Typo="Typo.h6" Style="color: white; font-weight: 700; margin-bottom: 8px;">
+                            Customers
+                        </MudText>
+                        <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.9);">
+                            View all registered customers
+                        </MudText>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="4">
+                <MudCard Class="restaurant-card animated-button" Elevation="4" Style="border-radius: 16px; overflow: hidden; cursor: pointer; background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);" OnClick="@(() => Navigation.NavigateTo("/admin/coins"))">
+                    <MudCardContent Style="padding: 32px; text-align: center;">
+                        <MudIcon Icon="@Icons.Material.Filled.MonetizationOn" Size="Size.Large" Style="color: white; font-size: 56px; margin-bottom: 16px;" />
+                        <MudText Typo="Typo.h6" Style="color: white; font-weight: 700; margin-bottom: 8px;">
+                            Revenue
+                        </MudText>
+                        <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.9);">
+                            View platform earnings
+                        </MudText>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+        </MudGrid>
+        
+        @if (_restaurants != null && _restaurants.Any())
+        {
+            <div style="margin-bottom: 32px;">
+                <MudText Typo="Typo.h5" Class="gradient-text mb-3" Style="font-weight: 700;">
+                    All Restaurants
+                </MudText>
+            </div>
+            <MudGrid Spacing="3">
+                @{
+                    int index = 0;
+                }
+                @foreach (var restaurant in _restaurants)
+                {
+                    <MudItem xs="12" sm="6" md="4" lg="3" Class="fc-restaurant-grid-item">
+                        <MudCard Class="restaurant-card card-stagger fc-restaurant-list-card" Elevation="0"
+                                 Style="cursor: pointer;"
+                                 OnClick="@(() => ViewDishes(GetRestaurantId(restaurant)))">
+                            <div class="fc-restaurant-card-media">
+                                <MudIcon Icon="@Icons.Material.Filled.Restaurant" Size="Size.Large" Style="color: white; font-size: 56px;" />
+                            </div>
+                            <MudCardContent Class="fc-restaurant-card-content">
+                                <div class="fc-restaurant-card-body">
+                                    <MudText Typo="Typo.h6" Class="fc-restaurant-card-title">
+                                        @GetRestaurantName(restaurant)
+                                    </MudText>
+                                    <div class="fc-restaurant-card-meta-row">
+                                        <MudIcon Icon="@Icons.Material.Filled.Email" Size="Size.Small" />
+                                        <MudText Typo="Typo.body2" Style="font-size: 13px;">@GetRestaurantEmail(restaurant)</MudText>
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(GetRestaurantPhone(restaurant)))
+                                    {
+                                        <div class="fc-restaurant-card-meta-row">
+                                            <MudIcon Icon="@Icons.Material.Filled.Phone" Size="Size.Small" />
+                                            <MudLink Href="@($"tel:{GetTelHref(GetRestaurantPhone(restaurant))}")" Typo="Typo.body2" Style="font-size: 13px;" @onclick:stopPropagation="true">@GetRestaurantPhone(restaurant)</MudLink>
+                                        </div>
+                                    }
+                                    <div class="fc-restaurant-card-address">
+                                        <MudIcon Icon="@Icons.Material.Filled.LocationOn" Size="Size.Small" Class="fc-restaurant-card-address-icon" />
+                                        <MudText Typo="Typo.body2" Class="fc-restaurant-card-address-text">
+                                            @GetRestaurantAddress(restaurant)
+                                        </MudText>
+                                    </div>
+                                    <MudChip Size="Size.Small"
+                                             Color="@GetStatusColor(GetRestaurantStatus(restaurant))"
+                                             Class="category-chip fc-restaurant-card-chip"
+                                             Style="font-weight: 600;">
+                                        @GetRestaurantStatus(restaurant)
+                                    </MudChip>
+                                </div>
+                            </MudCardContent>
+                            <MudCardActions Class="fc-restaurant-card-actions" @onclick:stopPropagation="true">
+                                <MudButton Variant="Variant.Filled"
+                                           Color="Color.Primary"
+                                           FullWidth="true"
+                                           Class="animated-button"
+                                           EndIcon="@Icons.Material.Filled.ArrowForward"
+                                           OnClick="@(() => ViewDishes(GetRestaurantId(restaurant)))"
+                                           Style="border-radius: 12px; font-weight: 600; text-transform: none; padding: 12px 14px;">
+                                    View Dishes
+                                </MudButton>
+                            </MudCardActions>
+                        </MudCard>
+                    </MudItem>
+                    index++;
+                }
+            </MudGrid>
+        }
+    }
+    else if (AuthService.GetUserRole() == "Restaurant")
+    {
+        <div class="page-enter" style="margin-bottom: 40px;">
+            <MudText Typo="Typo.h3" Class="gradient-text mb-2" Style="font-weight: 800; letter-spacing: -0.5px;">
+                🍽️ Restaurant Dashboard
+            </MudText>
+            <MudText Typo="Typo.body1" Style="color: #666; font-size: 18px;">
+                Manage your dishes, track orders, and grow your business
+            </MudText>
+        </div>
+        
+        <MudGrid Spacing="3">
+            <MudItem xs="12" md="4">
+                <MudCard Class="restaurant-card animated-button floating" Elevation="6" Style="border-radius: 16px; overflow: hidden; cursor: pointer; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); box-shadow: 0 8px 24px rgba(102, 126, 234, 0.3);" OnClick="@(() => Navigation.NavigateTo("/restaurant/dishes"))">
+                    <MudCardContent Style="padding: 40px 32px; text-align: center;">
+                        <MudIcon Icon="@Icons.Material.Filled.RestaurantMenu" Size="Size.Large" Style="color: white; font-size: 64px; margin-bottom: 20px;" />
+                        <MudText Typo="Typo.h5" Style="color: white; font-weight: 700; margin-bottom: 12px;">
+                            Manage Dishes
+                        </MudText>
+                        <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.95); line-height: 1.6;">
+                            Add, edit, and manage your menu items
+                        </MudText>
+                    </MudCardContent>
+                    <MudCardActions Style="padding: 20px; background: rgba(255,255,255,0.1);">
+                        <MudButton Variant="Variant.Filled" 
+                                 Color="Color.Surface" 
+                                 FullWidth="true"
+                                 Class="animated-button"
+                                 EndIcon="@Icons.Material.Filled.ArrowForward"
+                                 Href="/restaurant/dishes"
+                                 Style="border-radius: 12px; font-weight: 600; text-transform: none; padding: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.2);">
+                            Go to Dishes
+                        </MudButton>
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
+            
+            <MudItem xs="12" md="4">
+                <MudCard Class="restaurant-card animated-button floating" Elevation="6" Style="border-radius: 16px; overflow: hidden; cursor: pointer; background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); box-shadow: 0 8px 24px rgba(240, 147, 251, 0.3); animation-delay: 0.1s;" OnClick="@(() => Navigation.NavigateTo("/restaurant/orders"))">
+                    <MudCardContent Style="padding: 40px 32px; text-align: center;">
+                        <MudIcon Icon="@Icons.Material.Filled.ShoppingBag" Size="Size.Large" Style="color: white; font-size: 64px; margin-bottom: 20px;" />
+                        <MudText Typo="Typo.h5" Style="color: white; font-weight: 700; margin-bottom: 12px;">
+                            Orders
+                        </MudText>
+                        <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.95); line-height: 1.6;">
+                            View and manage customer orders
+                        </MudText>
+                    </MudCardContent>
+                    <MudCardActions Style="padding: 20px; background: rgba(255,255,255,0.1);">
+                        <MudButton Variant="Variant.Filled" 
+                                 Color="Color.Surface" 
+                                 FullWidth="true"
+                                 Class="animated-button"
+                                 EndIcon="@Icons.Material.Filled.ArrowForward"
+                                 Href="/restaurant/orders"
+                                 Style="border-radius: 12px; font-weight: 600; text-transform: none; padding: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.2);">
+                            View Orders
+                        </MudButton>
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
+            
+            <MudItem xs="12" md="4">
+                <MudCard Class="restaurant-card animated-button floating" Elevation="6" Style="border-radius: 16px; overflow: hidden; cursor: pointer; background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); box-shadow: 0 8px 24px rgba(79, 172, 254, 0.3); animation-delay: 0.2s;" OnClick="@(() => Navigation.NavigateTo("/restaurant/earnings"))">
+                    <MudCardContent Style="padding: 40px 32px; text-align: center;">
+                        <MudIcon Icon="@Icons.Material.Filled.MonetizationOn" Size="Size.Large" Style="color: white; font-size: 64px; margin-bottom: 20px;" />
+                        <MudText Typo="Typo.h5" Style="color: white; font-weight: 700; margin-bottom: 12px;">
+                            Earnings
+                        </MudText>
+                        @if (_restaurantCoins.HasValue)
+                        {
+                            <MudText Typo="Typo.h3" Style="color: white; font-weight: 800; margin: 16px 0;" Class="price-badge">
+                                Rs. @_restaurantCoins.Value.ToString("F2")
+                            </MudText>
+                        }
+                        <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.95); line-height: 1.6;">
+                            Track your earnings and revenue
+                        </MudText>
+                    </MudCardContent>
+                    <MudCardActions Style="padding: 20px; background: rgba(255,255,255,0.1);">
+                        <MudButton Variant="Variant.Filled" 
+                                 Color="Color.Surface" 
+                                 FullWidth="true"
+                                 Class="animated-button"
+                                 EndIcon="@Icons.Material.Filled.ArrowForward"
+                                 Href="/restaurant/earnings"
+                                 Style="border-radius: 12px; font-weight: 600; text-transform: none; padding: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.2);">
+                            View Earnings
+                        </MudButton>
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
+            
+            <MudItem xs="12" md="4">
+                <MudCard Class="restaurant-card animated-button floating" Elevation="6" Style="border-radius: 16px; overflow: hidden; cursor: pointer; background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%); box-shadow: 0 8px 24px rgba(168, 237, 234, 0.3); animation-delay: 0.3s;" OnClick="@(() => Navigation.NavigateTo("/restaurant/analytics"))">
+                    <MudCardContent Style="padding: 40px 32px; text-align: center;">
+                        <MudIcon Icon="@Icons.Material.Filled.Analytics" Size="Size.Large" Style="color: white; font-size: 64px; margin-bottom: 20px;" />
+                        <MudText Typo="Typo.h5" Style="color: white; font-weight: 700; margin-bottom: 12px;">
+                            Analytics
+                        </MudText>
+                        <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.95); line-height: 1.6;">
+                            Track performance and popular dishes
+                        </MudText>
+                    </MudCardContent>
+                    <MudCardActions Style="padding: 20px; background: rgba(255,255,255,0.1);">
+                        <MudButton Variant="Variant.Filled" 
+                                 Color="Color.Surface" 
+                                 FullWidth="true"
+                                 Class="animated-button"
+                                 EndIcon="@Icons.Material.Filled.ArrowForward"
+                                 Href="/restaurant/analytics"
+                                 Style="border-radius: 12px; font-weight: 600; text-transform: none; padding: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.2);">
+                            View Analytics
+                        </MudButton>
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
+            
+            <MudItem xs="12" md="4">
+                <MudCard Class="restaurant-card animated-button floating" Elevation="6" Style="border-radius: 16px; overflow: hidden; cursor: pointer; background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%); box-shadow: 0 8px 24px rgba(255, 236, 210, 0.3); animation-delay: 0.4s;" OnClick="@(() => Navigation.NavigateTo("/restaurant/profile"))">
+                    <MudCardContent Style="padding: 40px 32px; text-align: center;">
+                        <MudIcon Icon="@Icons.Material.Filled.AccountCircle" Size="Size.Large" Style="color: white; font-size: 64px; margin-bottom: 20px;" />
+                        <MudText Typo="Typo.h5" Style="color: white; font-weight: 700; margin-bottom: 12px;">
+                            My Profile
+                        </MudText>
+                        <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.95); line-height: 1.6;">
+                            View and manage restaurant information
+                        </MudText>
+                    </MudCardContent>
+                    <MudCardActions Style="padding: 20px; background: rgba(255,255,255,0.1);">
+                        <MudButton Variant="Variant.Filled" 
+                                 Color="Color.Surface" 
+                                 FullWidth="true"
+                                 Class="animated-button"
+                                 EndIcon="@Icons.Material.Filled.ArrowForward"
+                                 Href="/restaurant/profile"
+                                 Style="border-radius: 12px; font-weight: 600; text-transform: none; padding: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.2);">
+                            View Profile
+                        </MudButton>
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
+        </MudGrid>
+    }
+    else if (AuthService.GetUserRole() == "Customer")
+    {
+        <div class="page-enter" style="margin-bottom: 48px; text-align: center;">
+            <MudText Typo="Typo.h3" Class="gradient-text mb-3" Style="font-weight: 800; letter-spacing: -0.5px; font-size: 2.5rem;">
+                🎉 Welcome Back!
+            </MudText>
+            <MudText Typo="Typo.body1" Style="color: #666; font-size: 18px; max-width: 600px; margin: 0 auto; line-height: 1.6;">
+                Discover amazing restaurants and order your favorite food
+            </MudText>
+        </div>
+        
+        <!-- Quick Access Cards -->
+        <MudGrid Spacing="3" Class="mb-6">
+            <MudItem xs="12" sm="6" md="4">
+                <MudCard Class="customer-dashboard-card" Elevation="6" Style="border-radius: 20px; overflow: hidden; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); box-shadow: 0 8px 24px rgba(102, 126, 234, 0.3); position: relative;">
+                    <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: url('data:image/svg+xml,%3Csvg width=\'60\' height=\'60\' viewBox=\'0 0 60 60\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cg fill=\'none\' fill-rule=\'evenodd\'%3E%3Cg fill=\'%23ffffff\' fill-opacity=\'0.1\'%3E%3Cpath d=\'M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z\'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E'); opacity: 0.3; pointer-events: none;"></div>
+                    <MudCardContent Style="padding: 40px 32px; text-align: center; position: relative; z-index: 1;">
+                        <div style="margin-bottom: 20px;">
+                            <MudIcon Icon="@Icons.Material.Filled.AccountCircle" Size="Size.Large" Style="color: white; font-size: 64px; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.2));" />
+                        </div>
+                        <MudText Typo="Typo.h5" Style="color: white; font-weight: 800; margin-bottom: 12px; letter-spacing: -0.5px; text-shadow: 0 2px 4px rgba(0,0,0,0.2);">
+                            My Profile
+                        </MudText>
+                        <MudText Typo="Typo.body1" Style="color: rgba(255,255,255,0.95); line-height: 1.6; font-size: 15px;">
+                            View and manage your account details
+                        </MudText>
+                    </MudCardContent>
+                    <MudCardActions Style="padding: 20px; background: rgba(255,255,255,0.15); backdrop-filter: blur(10px); position: relative; z-index: 1;">
+                        <MudButton Variant="Variant.Filled" 
+                                 Color="Color.Surface" 
+                                 FullWidth="true"
+                                 Class="customer-dashboard-button"
+                                 EndIcon="@Icons.Material.Filled.ArrowForward"
+                                 Href="/customer/profile"
+                                 Style="border-radius: 12px; font-weight: 700; text-transform: none; padding: 14px 20px; box-shadow: 0 4px 16px rgba(0,0,0,0.25); letter-spacing: 0.3px;">
+                            View Profile
+                        </MudButton>
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="4">
+                <MudCard Class="customer-dashboard-card" Elevation="6" Style="border-radius: 20px; overflow: hidden; background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%); box-shadow: 0 8px 24px rgba(168, 237, 234, 0.3); position: relative;">
+                    <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: url('data:image/svg+xml,%3Csvg width=\'60\' height=\'60\' viewBox=\'0 0 60 60\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cg fill=\'none\' fill-rule=\'evenodd\'%3E%3Cg fill=\'%23ffffff\' fill-opacity=\'0.1\'%3E%3Cpath d=\'M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z\'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E'); opacity: 0.3; pointer-events: none;"></div>
+                    <MudCardContent Style="padding: 40px 32px; text-align: center; position: relative; z-index: 1;">
+                        <div style="margin-bottom: 20px;">
+                            <MudIcon Icon="@Icons.Material.Filled.ShoppingBag" Size="Size.Large" Style="color: white; font-size: 64px; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.2));" />
+                        </div>
+                        <MudText Typo="Typo.h5" Style="color: white; font-weight: 800; margin-bottom: 12px; letter-spacing: -0.5px; text-shadow: 0 2px 4px rgba(0,0,0,0.2);">
+                            My Orders
+                        </MudText>
+                        <MudText Typo="Typo.body1" Style="color: rgba(255,255,255,0.95); line-height: 1.6; font-size: 15px;">
+                            Track and manage your order history
+                        </MudText>
+                    </MudCardContent>
+                    <MudCardActions Style="padding: 20px; background: rgba(255,255,255,0.15); backdrop-filter: blur(10px); position: relative; z-index: 1;">
+                        <MudButton Variant="Variant.Filled" 
+                                 Color="Color.Surface" 
+                                 FullWidth="true"
+                                 Class="customer-dashboard-button"
+                                 EndIcon="@Icons.Material.Filled.ArrowForward"
+                                 Href="/customer/orders"
+                                 Style="border-radius: 12px; font-weight: 700; text-transform: none; padding: 14px 20px; box-shadow: 0 4px 16px rgba(0,0,0,0.25); letter-spacing: 0.3px;">
+                            View Orders
+                        </MudButton>
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="4">
+                <MudCard Class="customer-dashboard-card" Elevation="6" Style="border-radius: 20px; overflow: hidden; background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%); box-shadow: 0 8px 24px rgba(255, 236, 210, 0.3); position: relative;">
+                    <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: url('data:image/svg+xml,%3Csvg width=\'60\' height=\'60\' viewBox=\'0 0 60 60\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cg fill=\'none\' fill-rule=\'evenodd\'%3E%3Cg fill=\'%23ffffff\' fill-opacity=\'0.1\'%3E%3Cpath d=\'M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z\'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E'); opacity: 0.3; pointer-events: none;"></div>
+                    <MudCardContent Style="padding: 40px 32px; text-align: center; position: relative; z-index: 1;">
+                        <div style="margin-bottom: 20px;">
+                            <MudIcon Icon="@Icons.Material.Filled.Star" Size="Size.Large" Style="color: white; font-size: 64px; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.2));" />
+                        </div>
+                        <MudText Typo="Typo.h5" Style="color: white; font-weight: 800; margin-bottom: 12px; letter-spacing: -0.5px; text-shadow: 0 2px 4px rgba(0,0,0,0.2);">
+                            My Reviews
+                        </MudText>
+                        <MudText Typo="Typo.body1" Style="color: rgba(255,255,255,0.95); line-height: 1.6; font-size: 15px;">
+                            View and manage your reviews
+                        </MudText>
+                    </MudCardContent>
+                    <MudCardActions Style="padding: 20px; background: rgba(255,255,255,0.15); backdrop-filter: blur(10px); position: relative; z-index: 1;">
+                        <MudButton Variant="Variant.Filled" 
+                                 Color="Color.Surface" 
+                                 FullWidth="true"
+                                 Class="customer-dashboard-button"
+                                 EndIcon="@Icons.Material.Filled.ArrowForward"
+                                 Href="/customer/reviews"
+                                 Style="border-radius: 12px; font-weight: 700; text-transform: none; padding: 14px 20px; box-shadow: 0 4px 16px rgba(0,0,0,0.25); letter-spacing: 0.3px;">
+                            View Reviews
+                        </MudButton>
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
+        </MudGrid>
+        
+        <div style="margin-bottom: 48px; margin-top: 64px; text-align: center;">
+            <MudText Typo="Typo.h4" Class="gradient-text mb-3" Style="font-weight: 700; letter-spacing: -0.5px; font-size: 2rem;">
+                Discover Amazing Restaurants
+            </MudText>
+            <MudText Typo="Typo.body1" Style="color: #666; font-size: 16px; max-width: 600px; margin: 0 auto; line-height: 1.6;">
+                Browse through our curated selection of approved restaurants
+            </MudText>
+        </div>
+        
+        @if (_restaurants != null && _restaurants.Any())
+        {
+            <!-- Search and Filter Section -->
+            <MudPaper Elevation="2" Class="pa-4 mb-4 search-modern" Style="border-radius: 16px; background: linear-gradient(135deg, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0.7) 100%);">
+                <MudGrid Spacing="2">
+                    <MudItem xs="12" md="8">
+                        <MudTextField @bind-Value="_searchText" 
+                                       @bind-Value:after="ApplyFilters"
+                                       Placeholder="Search by name, email, address, or phone..." 
+                                       Variant="Variant.Outlined"
+                                       Adornment="Adornment.Start"
+                                       AdornmentIcon="@Icons.Material.Filled.Search"
+                                       Immediate="true"
+                                       Class="input-modern"
+                                       Style="border-radius: 12px;" />
+                    </MudItem>
+                    <MudItem xs="12" md="4">
+                        <MudButton Variant="Variant.Text" 
+                                   Color="Color.Default" 
+                                   OnClick="ClearFilters"
+                                   StartIcon="@Icons.Material.Filled.Clear"
+                                   FullWidth="true"
+                                   Style="border-radius: 12px;">
+                            Clear Filters
+                        </MudButton>
+                    </MudItem>
+                </MudGrid>
+            </MudPaper>
+
+            <MudText Typo="Typo.body1" Class="mb-4" Style="color: #666;">
+                Showing <strong>@_filteredRestaurants.Count</strong> of <strong>@_restaurants.Count</strong> restaurants
+            </MudText>
+
+            @if (_filteredRestaurants.Any())
+            {
+                <MudGrid Spacing="3">
+                    @{
+                        int index = 0;
+                    }
+                    @foreach (var restaurant in _filteredRestaurants)
+                {
+                    <MudItem xs="12" sm="6" md="4" lg="3" Class="fc-restaurant-grid-item">
+                        <MudCard Class="restaurant-card card-stagger fc-restaurant-list-card" Elevation="0"
+                                 Style="cursor: pointer;"
+                                 OnClick="@(() => ViewDishes(GetRestaurantId(restaurant)))">
+                            <div class="fc-restaurant-card-media">
+                                <MudIcon Icon="@Icons.Material.Filled.Restaurant" Size="Size.Large" Style="color: white; font-size: 64px;" />
+                            </div>
+                            <MudCardContent Class="fc-restaurant-card-content">
+                                <div class="fc-restaurant-card-body">
+                                    <MudText Typo="Typo.h6" Class="fc-restaurant-card-title">
+                                        @GetRestaurantName(restaurant)
+                                    </MudText>
+                                    <div class="fc-restaurant-card-meta-row">
+                                        <MudIcon Icon="@Icons.Material.Filled.Email" Size="Size.Small" />
+                                        <MudText Typo="Typo.body2" Style="font-size: 14px;">@GetRestaurantEmail(restaurant)</MudText>
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(GetRestaurantPhone(restaurant)))
+                                    {
+                                        <div class="fc-restaurant-card-meta-row">
+                                            <MudIcon Icon="@Icons.Material.Filled.Phone" Size="Size.Small" />
+                                            <MudLink Href="@($"tel:{GetTelHref(GetRestaurantPhone(restaurant))}")" Typo="Typo.body2" Style="font-size: 14px;" @onclick:stopPropagation="true">@GetRestaurantPhone(restaurant)</MudLink>
+                                        </div>
+                                    }
+                                    <div class="fc-restaurant-card-address">
+                                        <MudIcon Icon="@Icons.Material.Filled.LocationOn" Size="Size.Small" Class="fc-restaurant-card-address-icon" />
+                                        <MudText Typo="Typo.body2" Class="fc-restaurant-card-address-text" Style="font-size: 14px;">
+                                            @GetRestaurantAddress(restaurant)
+                                        </MudText>
+                                    </div>
+                                </div>
+                            </MudCardContent>
+                            <MudCardActions Class="fc-restaurant-card-actions" @onclick:stopPropagation="true">
+                                <MudButton Variant="Variant.Filled"
+                                           Color="Color.Primary"
+                                           FullWidth="true"
+                                           Class="animated-button"
+                                           EndIcon="@Icons.Material.Filled.ArrowForward"
+                                           OnClick="@(() => ViewDishes(GetRestaurantId(restaurant)))"
+                                           Style="border-radius: 12px; font-weight: 600; text-transform: none; padding: 12px 14px;">
+                                    View Menu
+                                </MudButton>
+                            </MudCardActions>
+                        </MudCard>
+                    </MudItem>
+                    index++;
+                }
+            </MudGrid>
+            }
+            else
+            {
+                <MudPaper Elevation="2" Class="pa-8" Style="border-radius: 16px; text-align: center; background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);">
+                    <MudIcon Icon="@Icons.Material.Filled.Restaurant" Size="Size.Large" Style="font-size: 64px; color: #999; margin-bottom: 16px;" />
+                    <MudText Typo="Typo.h6" Style="color: #666; margin-bottom: 8px;">No restaurants match your search</MudText>
+                    <MudText Typo="Typo.body2" Style="color: #999;">Try adjusting your search criteria</MudText>
+                </MudPaper>
+            }
+        }
+        else
+        {
+            <MudPaper Elevation="2" Class="pa-8" Style="border-radius: 16px; text-align: center; background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);">
+                <MudIcon Icon="@Icons.Material.Filled.Restaurant" Size="Size.Large" Style="font-size: 64px; color: #999; margin-bottom: 16px;" />
+                <MudText Typo="Typo.h6" Style="color: #666; margin-bottom: 8px;">No approved restaurants available</MudText>
+                <MudText Typo="Typo.body2" Style="color: #999;">Check back later for new restaurants</MudText>
+            </MudPaper>
+        }
+    }
+</MudContainer>
+
+@code {
+    private List<object>? _restaurants;
+    private List<object> _filteredRestaurants = new();
+    private decimal? _restaurantCoins;
+    private string _searchText = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // React to login/logout so the home page updates without full reload
+        AuthService.AuthStateChanged += OnAuthStateChanged;
+        await LoadDataAsync();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        _restaurants = null;
+        _filteredRestaurants = new List<object>();
+        _restaurantCoins = null;
+
+        if (!AuthService.IsAuthenticated())
+        {
+            StateHasChanged();
+            return;
+        }
+
+        var userRole = AuthService.GetUserRole();
+
+        // Load coins for restaurant owner
+        if (userRole == "Restaurant")
+        {
+            var coinsResult = await CoinService.GetMyCoinsAsync();
+            if (coinsResult?.Success == true)
+            {
+                _restaurantCoins = coinsResult.Data;
+            }
+        }
+
+        // Only load restaurants for Admin and Customer
+        if (userRole == "Admin" || userRole == "Customer")
+        {
+            var result = await RestaurantService.GetRestaurantsAsync();
+            if (result?.Success == true && result.Data != null)
+            {
+                _restaurants = ((System.Text.Json.JsonElement)result.Data)
+                    .EnumerateArray()
+                    .Select(x => (object)x)
+                    .ToList();
+                ApplyFilters();
+            }
+        }
+
+        StateHasChanged();
+    }
+
+
+    private void ClearFilters()
+    {
+        _searchText = string.Empty;
+        ApplyFilters();
+        StateHasChanged();
+    }
+
+    private void ApplyFilters()
+    {
+        if (_restaurants == null)
+        {
+            _filteredRestaurants = new List<object>();
+            return;
+        }
+
+        _filteredRestaurants = _restaurants.Where(restaurant =>
+        {
+            // Search filter
+            if (!string.IsNullOrWhiteSpace(_searchText))
+            {
+                var name = GetRestaurantName(restaurant).ToLower();
+                var email = GetRestaurantEmail(restaurant).ToLower();
+                var address = GetRestaurantAddress(restaurant).ToLower();
+                var phone = GetRestaurantPhone(restaurant).ToLower();
+                var searchLower = _searchText.ToLower();
+                
+                if (!name.Contains(searchLower) && 
+                    !email.Contains(searchLower) && 
+                    !address.Contains(searchLower) &&
+                    !phone.Contains(searchLower))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }).ToList();
+        
+        StateHasChanged();
+    }
+
+    private string GetRestaurantName(object restaurant)
+    {
+        if (restaurant is System.Text.Json.JsonElement json)
+        {
+            return json.TryGetProperty("name", out var name) ? name.GetString() ?? "Unknown" : "Unknown";
+        }
+        return "Unknown";
+    }
+
+    private string GetRestaurantEmail(object restaurant)
+    {
+        if (restaurant is System.Text.Json.JsonElement json)
+        {
+            return json.TryGetProperty("email", out var email) ? email.GetString() ?? "" : "";
+        }
+        return "";
+    }
+
+    private string GetRestaurantAddress(object restaurant)
+    {
+        if (restaurant is System.Text.Json.JsonElement json)
+        {
+            return json.TryGetProperty("address", out var address) ? address.GetString() ?? "Address not provided" : "Address not provided";
+        }
+        return "Address not provided";
+    }
+
+    private string GetRestaurantPhone(object restaurant)
+    {
+        if (restaurant is System.Text.Json.JsonElement json)
+        {
+            if (json.TryGetProperty("phone", out var phone) && phone.ValueKind == JsonValueKind.String)
+                return phone.GetString() ?? "";
+            if (json.TryGetProperty("Phone", out phone) && phone.ValueKind == JsonValueKind.String)
+                return phone.GetString() ?? "";
+        }
+        return "";
+    }
+
+    private static string GetTelHref(string phone) =>
+        string.IsNullOrWhiteSpace(phone) ? "#" : new string(phone.Where(c => char.IsDigit(c) || c == '+').ToArray());
+
+    private int GetRestaurantId(object restaurant)
+    {
+        if (restaurant is System.Text.Json.JsonElement json)
+        {
+            return json.TryGetProperty("id", out var id) ? id.GetInt32() : 0;
+        }
+        return 0;
+    }
+
+    private void ViewDishes(int restaurantId)
+    {
+        Navigation.NavigateTo($"/dishes?restaurantId={restaurantId}");
+    }
+
+    private string GetRestaurantStatus(object restaurant)
+    {
+        if (restaurant is System.Text.Json.JsonElement json)
+        {
+            if (json.TryGetProperty("status", out var status))
+            {
+                var statusValue = status.GetInt32();
+                return statusValue switch
+                {
+                    1 => "Pending",
+                    2 => "Approved",
+                    3 => "Rejected",
+                    _ => "Unknown"
+                };
+            }
+        }
+        return "Unknown";
+    }
+
+    private Color GetStatusColor(string status)
+    {
+        return status switch
+        {
+            "Pending" => Color.Warning,
+            "Approved" => Color.Success,
+            "Rejected" => Color.Error,
+            _ => Color.Default
+        };
+    }
+
+    private async void OnAuthStateChanged()
+    {
+        await LoadDataAsync();
+    }
+}
+
+

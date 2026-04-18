@@ -1,0 +1,376 @@
+@using FoodConnect.UI.Services
+@inject IOrderService OrderService
+@inject ISnackbar Snackbar
+@using MudBlazor
+@using System.Text.Json
+@using System.Linq
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">Order Details - #@OrderId</MudText>
+    </TitleContent>
+    <DialogContent>
+        @if (_loading)
+        {
+            <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+        }
+        else if (_orderData != null)
+        {
+            <MudGrid>
+                <MudItem xs="12">
+                    <MudPaper Elevation="1" Class="pa-4 mb-4" Style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                        <MudGrid>
+                            <MudItem xs="12" md="6">
+                                <MudText Typo="Typo.h6" Style="color: white; opacity: 0.9;" Class="mb-2">Order #@GetOrderId(_orderData)</MudText>
+                                <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.8);">
+                                    <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" />
+                                    @GetFormattedDate(_orderData)
+                                </MudText>
+                            </MudItem>
+                            <MudItem xs="12" md="6" Style="text-align: right;">
+                                <MudChip Size="Size.Medium" 
+                                       Color="@GetStatusColor(GetOrderStatus(_orderData))" 
+                                       Style="background: rgba(255,255,255,0.2); color: white; font-weight: 600;">
+                                    @GetOrderStatus(_orderData)
+                                </MudChip>
+                                <MudText Typo="Typo.h5" Style="color: white; font-weight: bold; margin-top: 8px;">
+                                    Rs. @GetOrderAmount(_orderData).ToString("F2")
+                                </MudText>
+                            </MudItem>
+                        </MudGrid>
+                    </MudPaper>
+                </MudItem>
+
+                <MudItem xs="12" md="6">
+                    <MudPaper Elevation="1" Class="pa-4 mb-4">
+                        <MudText Typo="Typo.h6" Class="mb-3">Customer Information</MudText>
+                        <MudText Typo="Typo.body1" Class="mb-2">
+                            <strong>Name:</strong> @GetCustomerName(_orderData)
+                        </MudText>
+                        <MudText Typo="Typo.body1" Class="mb-2">
+                            <strong>Email:</strong> @GetCustomerEmail(_orderData)
+                        </MudText>
+                        <MudText Typo="Typo.body1" Class="mb-2">
+                            <strong>Phone:</strong> @GetOrderPhone(_orderData)
+                        </MudText>
+                        <MudText Typo="Typo.body1">
+                            <strong>Address:</strong> @GetOrderAddress(_orderData)
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+
+                <MudItem xs="12" md="6">
+                    <MudPaper Elevation="1" Class="pa-4 mb-4">
+                        <MudText Typo="Typo.h6" Class="mb-3">Restaurant Information</MudText>
+                        <MudText Typo="Typo.body1" Class="mb-2">
+                            <strong>Restaurant:</strong> @GetRestaurantName(_orderData)
+                        </MudText>
+                        <MudText Typo="Typo.body1" Class="mb-2">
+                            <strong>Email:</strong> @GetRestaurantEmail(_orderData)
+                        </MudText>
+                        <MudText Typo="Typo.body1">
+                            <strong>Address:</strong> @GetRestaurantAddress(_orderData)
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+
+                @if (!string.IsNullOrWhiteSpace(GetOrderSpecialInstructions(_orderData)))
+                {
+                    <MudItem xs="12">
+                        <MudPaper Elevation="1" Class="pa-4 mb-4">
+                            <MudText Typo="Typo.h6" Class="mb-3">Special Instructions</MudText>
+                            <MudText Typo="Typo.body1" Style="color: #666;">
+                                @GetOrderSpecialInstructions(_orderData)
+                            </MudText>
+                        </MudPaper>
+                    </MudItem>
+                }
+
+                <MudItem xs="12">
+                    <MudPaper Elevation="2" Class="pa-4">
+                        <MudText Typo="Typo.h6" Class="mb-3">Order Items</MudText>
+                        @if (HasOrderItems(_orderData))
+                        {
+                            <MudTable Items="@GetOrderItems(_orderData)" Hover="true" Dense="true" Class="table-modern">
+                                <HeaderContent>
+                                    <MudTh>Dish Name</MudTh>
+                                    <MudTh>Quantity</MudTh>
+                                    <MudTh>Unit Price</MudTh>
+                                    <MudTh>Subtotal</MudTh>
+                                </HeaderContent>
+                                <RowTemplate>
+                                    <MudTd>
+                                        <MudText Typo="Typo.body1" Style="font-weight: 500;">
+                                            @GetItemDishName(context)
+                                        </MudText>
+                                    </MudTd>
+                                    <MudTd>
+                                        <MudChip Size="Size.Small" Color="Color.Primary">
+                                            @GetItemQuantity(context)
+                                        </MudChip>
+                                    </MudTd>
+                                    <MudTd>Rs. @GetItemPrice(context).ToString("F2")</MudTd>
+                                    <MudTd>
+                                        <MudText Typo="Typo.body1" Style="font-weight: 600; color: #7B1FA2;">
+                                            Rs. @((GetItemPrice(context) * GetItemQuantity(context)).ToString("F2"))
+                                        </MudText>
+                                    </MudTd>
+                                </RowTemplate>
+                            </MudTable>
+                            <MudDivider Class="my-3" />
+                            <MudGrid>
+                                <MudItem xs="12" Style="text-align: right;">
+                                    <MudText Typo="Typo.h6" Style="font-weight: 700; color: #2e7d32;">
+                                        Total: Rs. @GetOrderAmount(_orderData).ToString("F2")
+                                    </MudText>
+                                </MudItem>
+                            </MudGrid>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.body2" Style="color: #999;">
+                                No items found in this order
+                            </MudText>
+                        }
+                    </MudPaper>
+                </MudItem>
+            </MudGrid>
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Error">Failed to load order details.</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Close">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] MudDialogInstance MudDialog { get; set; } = null!;
+    [Parameter] public int OrderId { get; set; }
+
+    private object? _orderData;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadOrderDetails();
+    }
+
+    private async Task LoadOrderDetails()
+    {
+        try
+        {
+            _loading = true;
+            var result = await OrderService.GetOrderByIdAsync(OrderId);
+            
+            if (result?.Success == true && result.Data != null)
+            {
+                _orderData = result.Data;
+            }
+            else
+            {
+                Snackbar.Add($"Error loading order details: {result?.Message ?? "Unknown error"}", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading order details: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private int GetOrderId(object order)
+    {
+        if (order is JsonElement json)
+            return json.TryGetProperty("id", out var id) ? id.GetInt32() : 0;
+        return 0;
+    }
+
+    private string GetCustomerName(object order)
+    {
+        if (order is JsonElement json)
+        {
+            if (json.TryGetProperty("customer", out var customer) && customer.ValueKind == JsonValueKind.Object)
+            {
+                return customer.TryGetProperty("name", out var name) ? name.GetString() ?? "Unknown" : "Unknown";
+            }
+            // Fallback to fullName if customer object not available
+            return json.TryGetProperty("fullName", out var fullName) ? fullName.GetString() ?? "Unknown" : "Unknown";
+        }
+        return "Unknown";
+    }
+
+    private string GetCustomerEmail(object order)
+    {
+        if (order is JsonElement json)
+        {
+            if (json.TryGetProperty("customer", out var customer) && customer.ValueKind == JsonValueKind.Object)
+            {
+                return customer.TryGetProperty("email", out var email) ? email.GetString() ?? "N/A" : "N/A";
+            }
+        }
+        return "N/A";
+    }
+
+    private string GetRestaurantName(object order)
+    {
+        if (order is JsonElement json)
+        {
+            if (json.TryGetProperty("restaurant", out var restaurant) && restaurant.ValueKind == JsonValueKind.Object)
+            {
+                return restaurant.TryGetProperty("name", out var name) ? name.GetString() ?? "Unknown" : "Unknown";
+            }
+        }
+        return "Unknown";
+    }
+
+    private string GetRestaurantEmail(object order)
+    {
+        if (order is JsonElement json)
+        {
+            if (json.TryGetProperty("restaurant", out var restaurant) && restaurant.ValueKind == JsonValueKind.Object)
+            {
+                return restaurant.TryGetProperty("email", out var email) ? email.GetString() ?? "N/A" : "N/A";
+            }
+        }
+        return "N/A";
+    }
+
+    private string GetRestaurantAddress(object order)
+    {
+        if (order is JsonElement json)
+        {
+            if (json.TryGetProperty("restaurant", out var restaurant) && restaurant.ValueKind == JsonValueKind.Object)
+            {
+                return restaurant.TryGetProperty("address", out var address) ? address.GetString() ?? "N/A" : "N/A";
+            }
+        }
+        return "N/A";
+    }
+
+    private string GetOrderPhone(object order)
+    {
+        if (order is JsonElement json)
+            return json.TryGetProperty("phone", out var phone) ? phone.GetString() ?? "N/A" : "N/A";
+        return "N/A";
+    }
+
+    private string GetOrderAddress(object order)
+    {
+        if (order is JsonElement json)
+            return json.TryGetProperty("address", out var address) ? address.GetString() ?? "N/A" : "N/A";
+        return "N/A";
+    }
+
+    private string GetOrderSpecialInstructions(object order)
+    {
+        if (order is JsonElement json)
+            return json.TryGetProperty("specialInstructions", out var instructions) ? instructions.GetString() ?? "" : "";
+        return "";
+    }
+
+    private decimal GetOrderAmount(object order)
+    {
+        if (order is JsonElement json)
+            return json.TryGetProperty("totalAmount", out var amount) ? amount.GetDecimal() : 0;
+        return 0;
+    }
+
+    private string GetOrderStatus(object order)
+    {
+        if (order is JsonElement json && json.TryGetProperty("status", out var status))
+        {
+            var statusValue = status.GetInt32();
+            return statusValue switch
+            {
+                1 => "Pending",
+                2 => "Preparing",
+                3 => "Delivered",
+                4 => "Cancelled",
+                _ => "Unknown"
+            };
+        }
+        return "Unknown";
+    }
+
+    private Color GetStatusColor(string status)
+    {
+        return status switch
+        {
+            "Pending" => Color.Warning,
+            "Preparing" => Color.Info,
+            "Delivered" => Color.Success,
+            "Cancelled" => Color.Error,
+            _ => Color.Default
+        };
+    }
+
+    private string GetFormattedDate(object order)
+    {
+        if (order is JsonElement json && json.TryGetProperty("createdAt", out var createdAt))
+        {
+            return DateTimeDisplayHelper.FormatPakistan(createdAt);
+        }
+        return "N/A";
+    }
+
+    private bool HasOrderItems(object order)
+    {
+        if (order is JsonElement json && json.TryGetProperty("orderItems", out var items))
+        {
+            return items.ValueKind == JsonValueKind.Array && items.GetArrayLength() > 0;
+        }
+        return false;
+    }
+
+    private List<object> GetOrderItems(object order)
+    {
+        if (order is JsonElement json && json.TryGetProperty("orderItems", out var items) && items.ValueKind == JsonValueKind.Array)
+        {
+            var itemsList = new List<object>();
+            foreach (var item in items.EnumerateArray())
+            {
+                itemsList.Add(item);
+            }
+            return itemsList;
+        }
+        return new List<object>();
+    }
+
+    private string GetItemDishName(object item)
+    {
+        if (item is JsonElement json)
+        {
+            if (json.TryGetProperty("dish", out var dish) && dish.ValueKind == JsonValueKind.Object)
+            {
+                return dish.TryGetProperty("name", out var name) ? name.GetString() ?? "Unknown" : "Unknown";
+            }
+        }
+        return "Unknown";
+    }
+
+    private int GetItemQuantity(object item)
+    {
+        if (item is JsonElement json)
+            return json.TryGetProperty("quantity", out var quantity) ? quantity.GetInt32() : 0;
+        return 0;
+    }
+
+    private decimal GetItemPrice(object item)
+    {
+        if (item is JsonElement json)
+            return json.TryGetProperty("price", out var price) ? price.GetDecimal() : 0;
+        return 0;
+    }
+
+    private void Close()
+    {
+        MudDialog.Close();
+    }
+}
+

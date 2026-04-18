@@ -1,0 +1,252 @@
+@page "/customer/profile"
+@attribute [Authorize(Roles = "Customer")]
+@using FoodConnect.UI.Services
+@inject IAuthService AuthService
+@inject IUserService UserService
+@inject ISnackbar Snackbar
+@using MudBlazor
+
+<PageTitle>My Profile - FoodConnect</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="page-enter fc-responsive-page">
+    <div style="margin-bottom: 40px; text-align: center;">
+        <MudText Typo="Typo.h3" Class="gradient-text mb-2" Style="font-weight: 800; letter-spacing: -0.5px;">
+            👤 My Profile
+        </MudText>
+        <MudText Typo="Typo.body1" Style="color: #666; font-size: 18px;">
+            Manage your account information and preferences
+        </MudText>
+    </div>
+
+    @if (_loading)
+    {
+        <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+    }
+    else
+    {
+        <MudGrid Spacing="3">
+            <!-- Profile Summary Card -->
+            <MudItem xs="12">
+                <MudCard Class="restaurant-card" Elevation="6" Style="border-radius: 20px; overflow: hidden; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); box-shadow: 0 12px 32px rgba(102, 126, 234, 0.3);">
+                    <MudCardContent Style="padding: 40px;">
+                        <MudGrid AlignItems="Center" Spacing="3">
+                            <MudItem xs="12" md="8">
+                                <div style="display: flex; align-items: center; gap: 24px;">
+                                    <div style="width: 100px; height: 100px; border-radius: 50%; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; border: 4px solid rgba(255,255,255,0.3);">
+                                        <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Large" Style="color: white; font-size: 48px;" />
+                                    </div>
+                                    <div>
+                                        <MudText Typo="Typo.h4" Style="color: white; font-weight: 700; margin-bottom: 8px;">
+                                            @_userName
+                                        </MudText>
+                                        <MudText Typo="Typo.body1" Style="color: rgba(255,255,255,0.9); margin-bottom: 4px;">
+                                            📧 @_userEmail
+                                        </MudText>
+                                        <MudChip Size="Size.Medium" Style="background: rgba(255,255,255,0.2); color: white; margin-top: 8px;">
+                                            Customer Account
+                                        </MudChip>
+                                    </div>
+                                </div>
+                            </MudItem>
+                            <MudItem xs="12" md="4" Style="text-align: right;">
+                                <MudText Typo="Typo.h5" Style="color: white; font-weight: 700; margin-bottom: 8px;">
+                                    💰 Account Balance
+                                </MudText>
+                                <MudText Typo="Typo.h3" Style="color: white; font-weight: 800;">
+                                    Rs. @_coinBalance.ToString("F2")
+                                </MudText>
+                            </MudItem>
+                        </MudGrid>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+
+            <!-- Statistics Cards -->
+            <MudItem xs="12" sm="6" md="4">
+                <MudCard Class="restaurant-card animated-button floating" Elevation="4" Style="border-radius: 16px; overflow: hidden; background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%); cursor: pointer;" OnClick="@(() => Navigation.NavigateTo("/customer/orders"))">
+                    <MudCardContent Style="padding: 32px; text-align: center;">
+                        <MudIcon Icon="@Icons.Material.Filled.ShoppingBag" Size="Size.Large" Style="color: white; font-size: 48px; margin-bottom: 16px;" />
+                        <MudText Typo="Typo.h4" Style="color: white; font-weight: 700; margin-bottom: 8px;">
+                            @_totalOrders
+                        </MudText>
+                        <MudText Typo="Typo.body1" Style="color: rgba(255,255,255,0.9);">
+                            Total Orders
+                        </MudText>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" md="4">
+                <MudCard Class="restaurant-card animated-button floating" Elevation="4" Style="border-radius: 16px; overflow: hidden; background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%); cursor: pointer;" OnClick="@(() => Navigation.NavigateTo("/customer/reviews"))">
+                    <MudCardContent Style="padding: 32px; text-align: center;">
+                        <MudIcon Icon="@Icons.Material.Filled.Star" Size="Size.Large" Style="color: white; font-size: 48px; margin-bottom: 16px;" />
+                        <MudText Typo="Typo.h4" Style="color: white; font-weight: 700; margin-bottom: 8px;">
+                            @_totalReviews
+                        </MudText>
+                        <MudText Typo="Typo.body1" Style="color: rgba(255,255,255,0.9);">
+                            My Reviews
+                        </MudText>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" md="4">
+                <MudCard Class="restaurant-card animated-button floating" Elevation="4" Style="border-radius: 16px; overflow: hidden; background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">
+                    <MudCardContent Style="padding: 32px; text-align: center;">
+                        <MudIcon Icon="@Icons.Material.Filled.MonetizationOn" Size="Size.Large" Style="color: white; font-size: 48px; margin-bottom: 16px;" />
+                        <MudText Typo="Typo.h4" Style="color: white; font-weight: 700; margin-bottom: 8px;">
+                            Rs. @_totalSpent.ToString("F2")
+                        </MudText>
+                        <MudText Typo="Typo.body1" Style="color: rgba(255,255,255,0.9);">
+                            Total Spent
+                        </MudText>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+
+            <!-- Account Information -->
+            <MudItem xs="12" md="6">
+                <MudPaper Elevation="2" Class="pa-4" Style="border-radius: 16px;">
+                    <MudText Typo="Typo.h6" Class="mb-3" Style="font-weight: 700; color: #2c3e50;">
+                        📋 Account Information
+                    </MudText>
+                    <MudDivider Class="mb-3" />
+                    <MudGrid Spacing="2">
+                        <MudItem xs="12">
+                            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px;">
+                                <MudIcon Icon="@Icons.Material.Filled.Person" Style="color: #7B1FA2;" />
+                                <div>
+                                    <MudText Typo="Typo.body2" Style="color: #666; margin: 0;">
+                                        <strong>Name:</strong>
+                                    </MudText>
+                                    <MudText Typo="Typo.body1" Style="font-weight: 600; margin: 0;">
+                                        @_userName
+                                    </MudText>
+                                </div>
+                            </div>
+                        </MudItem>
+                        <MudItem xs="12">
+                            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px;">
+                                <MudIcon Icon="@Icons.Material.Filled.Email" Style="color: #7B1FA2;" />
+                                <div>
+                                    <MudText Typo="Typo.body2" Style="color: #666; margin: 0;">
+                                        <strong>Email:</strong>
+                                    </MudText>
+                                    <MudText Typo="Typo.body1" Style="font-weight: 600; margin: 0;">
+                                        @_userEmail
+                                    </MudText>
+                                </div>
+                            </div>
+                        </MudItem>
+                        <MudItem xs="12">
+                            <div style="display: flex; align-items: center; gap: 12px;">
+                                <MudIcon Icon="@Icons.Material.Filled.CalendarToday" Style="color: #7B1FA2;" />
+                                <div>
+                                    <MudText Typo="Typo.body2" Style="color: #666; margin: 0;">
+                                        <strong>Member Since:</strong>
+                                    </MudText>
+                                    <MudText Typo="Typo.body1" Style="font-weight: 600; margin: 0;">
+                                        @_memberSince
+                                    </MudText>
+                                </div>
+                            </div>
+                        </MudItem>
+                    </MudGrid>
+                </MudPaper>
+            </MudItem>
+
+            <!-- Quick Actions -->
+            <MudItem xs="12" md="6">
+                <MudPaper Elevation="2" Class="pa-4" Style="border-radius: 16px;">
+                    <MudText Typo="Typo.h6" Class="mb-3" Style="font-weight: 700; color: #2c3e50;">
+                        ⚡ Quick Actions
+                    </MudText>
+                    <MudDivider Class="mb-3" />
+                    <MudStack Spacing="2">
+                        <MudButton Variant="Variant.Outlined" 
+                                 Color="Color.Primary" 
+                                 FullWidth="true"
+                                 StartIcon="@Icons.Material.Filled.ShoppingBag"
+                                 Href="/customer/orders"
+                                 Class="animated-button"
+                                 Style="border-radius: 12px; font-weight: 600; text-transform: none; padding: 14px;">
+                            View My Orders
+                        </MudButton>
+                        <MudButton Variant="Variant.Outlined" 
+                                 Color="Color.Info" 
+                                 FullWidth="true"
+                                 StartIcon="@Icons.Material.Filled.Star"
+                                 Href="/customer/reviews"
+                                 Class="animated-button"
+                                 Style="border-radius: 12px; font-weight: 600; text-transform: none; padding: 14px;">
+                            My Reviews
+                        </MudButton>
+                        <MudButton Variant="Variant.Outlined" 
+                                 Color="Color.Success" 
+                                 FullWidth="true"
+                                 StartIcon="@Icons.Material.Filled.Restaurant"
+                                 Href="/"
+                                 Class="animated-button"
+                                 Style="border-radius: 12px; font-weight: 600; text-transform: none; padding: 14px;">
+                            Browse Restaurants
+                        </MudButton>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    }
+</MudContainer>
+
+@code {
+    [Inject] NavigationManager Navigation { get; set; } = null!;
+
+    private bool _loading = true;
+    private string _userName = "";
+    private string _userEmail = "";
+    private decimal _coinBalance = 0;
+    private int _totalOrders = 0;
+    private int _totalReviews = 0;
+    private decimal _totalSpent = 0;
+    private string _memberSince = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadProfileData();
+    }
+
+    private async Task LoadProfileData()
+    {
+        try
+        {
+            _loading = true;
+            await InvokeAsync(StateHasChanged);
+
+            _userName = AuthService.GetUserName() ?? "User";
+            _userEmail = AuthService.GetUserEmail() ?? "";
+
+            var statsResult = await UserService.GetMyCustomerStatsAsync();
+            if (statsResult?.Success == true && statsResult.Data != null)
+            {
+                var s = statsResult.Data;
+                _coinBalance = s.CoinBalance;
+                _totalOrders = s.OrderCount;
+                _totalSpent = s.TotalSpent;
+                _totalReviews = s.ReviewCount;
+                _memberSince = s.MemberSince.ToLocalTime().ToString("MMMM dd, yyyy");
+            }
+            else if (statsResult != null && !statsResult.Success)
+            {
+                Snackbar.Add(statsResult.Message ?? "Could not load profile statistics.", Severity.Warning);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading profile: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}
+

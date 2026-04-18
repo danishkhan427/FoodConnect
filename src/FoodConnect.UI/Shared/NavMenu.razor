@@ -1,0 +1,93 @@
+@using FoodConnect.UI.Services
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+@implements IDisposable
+@using MudBlazor
+
+<MudNavMenu Dense="false" ExpandOnHover="true" Mini="false">
+    @if (!_isAuthenticated)
+    {
+        <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Home</MudNavLink>
+        <MudNavLink Href="/login" Icon="@Icons.Material.Filled.Login">Login</MudNavLink>
+        <MudNavLink Href="/register" Icon="@Icons.Material.Filled.PersonAdd">Register</MudNavLink>
+    }
+    else
+    {
+        @if (_userRole == "Admin")
+        {
+            <MudNavGroup Title="Admin Panel" Icon="@Icons.Material.Filled.AdminPanelSettings" Expanded="true">
+                <MudNavLink Href="/admin/dashboard" Icon="@Icons.Material.Filled.Dashboard">Dashboard</MudNavLink>
+                <MudNavLink Href="/admin/restaurants" Icon="@Icons.Material.Filled.Restaurant">Restaurant Approvals</MudNavLink>
+                <MudNavLink Href="/admin/customers" Icon="@Icons.Material.Filled.People">All Customers</MudNavLink>
+                <MudNavLink Href="/admin/orders" Icon="@Icons.Material.Filled.Receipt">All Orders</MudNavLink>
+                <MudNavLink Href="/admin/reviews" Icon="@Icons.Material.Filled.Star">All Reviews</MudNavLink>
+                <MudNavLink Href="/admin/coins" Icon="@Icons.Material.Filled.MonetizationOn">Admin Revenue</MudNavLink>
+                <MudNavLink Href="/admin/reports" Icon="@Icons.Material.Filled.Assessment">Reports</MudNavLink>
+            </MudNavGroup>
+        }
+        else if (_userRole == "Restaurant")
+        {
+            <MudNavGroup Title="Restaurant Management" Icon="@Icons.Material.Filled.RestaurantMenu" Expanded="true">
+                <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Home">Dashboard</MudNavLink>
+                <MudNavLink Href="/restaurant/profile" Icon="@Icons.Material.Filled.AccountCircle">My Profile</MudNavLink>
+                <MudNavLink Href="/restaurant/dishes" Icon="@Icons.Material.Filled.RestaurantMenu">Manage Dishes</MudNavLink>
+                <MudNavLink Href="/restaurant/orders" Icon="@Icons.Material.Filled.Receipt">Orders</MudNavLink>
+                <MudNavLink Href="/restaurant/analytics" Icon="@Icons.Material.Filled.Analytics">Analytics</MudNavLink>
+                <MudNavLink Href="/restaurant/earnings" Icon="@Icons.Material.Filled.MonetizationOn">Earnings</MudNavLink>
+            </MudNavGroup>
+        }
+        else if (_userRole == "Customer")
+        {
+            <MudNavGroup Title="Customer" Icon="@Icons.Material.Filled.Person" Expanded="true">
+                <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Restaurant">Browse Restaurants</MudNavLink>
+                <MudNavLink Href="/customer/profile" Icon="@Icons.Material.Filled.AccountCircle">My Profile</MudNavLink>
+                <MudNavLink Href="/customer/orders" Icon="@Icons.Material.Filled.ShoppingBag">My Orders</MudNavLink>
+                <MudNavLink Href="/customer/reviews" Icon="@Icons.Material.Filled.Star">My Reviews</MudNavLink>
+            </MudNavGroup>
+        }
+    }
+</MudNavMenu>
+
+@code {
+    private bool _isAuthenticated;
+    private string? _userRole;
+
+    protected override void OnInitialized()
+    {
+        UpdateAuthState();
+        Navigation.LocationChanged += OnLocationChanged;
+        AuthService.AuthStateChanged += OnAuthStateChanged;
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            UpdateAuthState();
+        }
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        UpdateAuthState();
+    }
+
+    private void UpdateAuthState()
+    {
+        _isAuthenticated = AuthService.IsAuthenticated();
+        _userRole = AuthService.GetUserRole();
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+        AuthService.AuthStateChanged -= OnAuthStateChanged;
+    }
+
+    private void OnAuthStateChanged()
+    {
+        UpdateAuthState();
+    }
+}
+

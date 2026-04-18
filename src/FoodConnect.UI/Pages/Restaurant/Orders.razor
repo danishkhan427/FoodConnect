@@ -1,0 +1,663 @@
+@page "/restaurant/orders"
+@attribute [Authorize(Roles = "Restaurant")]
+@using FoodConnect.UI.Services
+@inject IOrderService OrderService
+@inject IAuthService AuthService
+@inject ISnackbar Snackbar
+@using MudBlazor
+@using System.Text.Json
+@using System.Linq
+@using System.Threading
+@implements IDisposable
+
+<PageTitle>Restaurant Orders - FoodConnect</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="page-enter">
+    <div style="margin-bottom: 32px;">
+        <MudText Typo="Typo.h3" Class="gradient-text mb-2" Style="font-weight: 800; letter-spacing: -0.5px;">
+            Restaurant Orders
+        </MudText>
+        <MudText Typo="Typo.body1" Style="color: #666; font-size: 18px;">
+            Manage and track customer orders
+        </MudText>
+    </div>
+    
+    @if (_loading)
+    {
+        <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+    }
+    else if (_orders != null && _orders.Any())
+    {
+        <MudGrid Spacing="3">
+            @{
+                int index = 0;
+            }
+            @foreach (var order in _orders)
+            {
+                <MudItem xs="12">
+                    <MudCard Class="restaurant-card card-stagger" Elevation="4" Style="border-radius: 16px; overflow: hidden; margin-bottom: 16px;">
+                        <MudCardContent Style="padding: 24px;">
+                            <MudGrid>
+                                <MudItem xs="12" md="8">
+                                    <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px;">
+                                        <MudIcon Icon="@Icons.Material.Filled.Receipt" Style="color: #7B1FA2; font-size: 32px;" />
+                                        <div>
+                                            <MudText Typo="Typo.h5" Style="font-weight: 700; color: #2c3e50; margin: 0;">
+                                                Order #@GetOrderId(order)
+                                            </MudText>
+                                            <MudText Typo="Typo.body2" Style="color: #666; margin: 0;">
+                                                <MudIcon Icon="@Icons.Material.Filled.Schedule" Size="Size.Small" Style="font-size: 14px;" />
+                                                @GetOrderDateTime(order)
+                                            </MudText>
+                                        </div>
+                                    </div>
+                                    
+                                    <div style="display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 16px;">
+                                        <MudChip Size="Size.Medium" 
+                                               Color="@GetStatusColor(GetOrderStatus(order))" 
+                                               Icon="@GetStatusIcon(GetOrderStatus(order))"
+                                               Style="font-weight: 600; padding: 8px 16px;">
+                                            @GetOrderStatus(order)
+                                        </MudChip>
+                                    </div>
+                                    
+                                    <MudDivider Style="margin: 16px 0;" />
+                                    
+                                    <MudText Typo="Typo.h6" Style="font-weight: 600; margin-bottom: 12px; color: #2c3e50;">
+                                        Customer Information
+                                    </MudText>
+                                    <MudGrid Spacing="2">
+                                        <MudItem xs="12" sm="6">
+                                            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                                                <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" Style="color: #7B1FA2;" />
+                                                <MudText Typo="Typo.body2" Style="color: #666;">
+                                                    <strong>Name:</strong> @GetOrderFullName(order)
+                                                </MudText>
+                                            </div>
+                                        </MudItem>
+                                        <MudItem xs="12" sm="6">
+                                            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                                                <MudIcon Icon="@Icons.Material.Filled.Phone" Size="Size.Small" Style="color: #7B1FA2;" />
+                                                <MudText Typo="Typo.body2" Style="color: #666;">
+                                                    <strong>Phone:</strong> @GetOrderPhone(order)
+                                                </MudText>
+                                            </div>
+                                        </MudItem>
+                                        <MudItem xs="12">
+                                            <div style="display: flex; align-items: start; gap: 8px; margin-bottom: 8px;">
+                                                <MudIcon Icon="@Icons.Material.Filled.LocationOn" Size="Size.Small" Style="color: #7B1FA2; margin-top: 2px;" />
+                                                <MudText Typo="Typo.body2" Style="color: #666;">
+                                                    <strong>Address:</strong> @GetOrderAddress(order)
+                                                </MudText>
+                                            </div>
+                                        </MudItem>
+                                        @if (!string.IsNullOrWhiteSpace(GetOrderSpecialInstructions(order)))
+                                        {
+                                            <MudItem xs="12">
+                                                <div style="display: flex; align-items: start; gap: 8px;">
+                                                    <MudIcon Icon="@Icons.Material.Filled.Notes" Size="Size.Small" Style="color: #7B1FA2; margin-top: 2px;" />
+                                                    <MudText Typo="Typo.body2" Style="color: #666;">
+                                                        <strong>Special Instructions:</strong> @GetOrderSpecialInstructions(order)
+                                                    </MudText>
+                                                </div>
+                                            </MudItem>
+                                        }
+                                    </MudGrid>
+                                </MudItem>
+                                <MudItem xs="12" md="4">
+                                    <MudPaper Elevation="2" Style="padding: 20px; border-radius: 12px; background: linear-gradient(135deg, rgba(123, 31, 162, 0.05) 0%, rgba(255, 111, 0, 0.05) 100%);">
+                                        <MudText Typo="Typo.h6" Style="font-weight: 700; color: #2c3e50; margin-bottom: 16px;">
+                                            Order Total
+                                        </MudText>
+                                        <MudText Typo="Typo.h4" Style="font-weight: 800; color: #7B1FA2; margin-bottom: 20px;">
+                                            Rs. @GetOrderAmount(order).ToString("F2")
+                                        </MudText>
+                                        
+                                        <MudDivider Style="margin: 16px 0;" />
+                                        
+                                        <MudText Typo="Typo.h6" Style="font-weight: 600; margin-bottom: 12px; color: #2c3e50;">
+                                            Update Status
+                                        </MudText>
+                                        
+                                        @{
+                                            var currentStatus = GetOrderStatus(order);
+                                            var orderId = GetOrderId(order);
+                                        }
+                                        
+                                        @if (currentStatus == "Pending")
+                                        {
+                                            <MudButton Variant="Variant.Filled" 
+                                                     Color="Color.Info" 
+                                                     FullWidth="true"
+                                                     Class="animated-button mb-2"
+                                                     StartIcon="@Icons.Material.Filled.Restaurant"
+                                                     OnClick="@(() => UpdateOrderStatus(orderId, 2))"
+                                                     Disabled="@IsUpdatingOrder(orderId)"
+                                                     Style="border-radius: 12px; font-weight: 600; text-transform: none; padding: 12px;">
+                                                Start Preparing
+                                            </MudButton>
+                                            <MudButton Variant="Variant.Filled" 
+                                                     Color="Color.Error" 
+                                                     FullWidth="true"
+                                                     Class="animated-button"
+                                                     StartIcon="@Icons.Material.Filled.Cancel"
+                                                     OnClick="@(() => UpdateOrderStatus(orderId, 4))"
+                                                     Disabled="@IsUpdatingOrder(orderId)"
+                                                     Style="border-radius: 12px; font-weight: 600; text-transform: none; padding: 12px;">
+                                                Cancel Order
+                                            </MudButton>
+                                        }
+                                        else if (currentStatus == "Preparing")
+                                        {
+                                            <MudButton Variant="Variant.Filled" 
+                                                     Color="Color.Success" 
+                                                     FullWidth="true"
+                                                     Class="animated-button"
+                                                     StartIcon="@Icons.Material.Filled.CheckCircle"
+                                                     OnClick="@(() => UpdateOrderStatus(orderId, 3))"
+                                                     Disabled="@IsUpdatingOrder(orderId)"
+                                                     Style="border-radius: 12px; font-weight: 600; text-transform: none; padding: 12px;">
+                                                Mark as Delivered
+                                            </MudButton>
+                                        }
+                                        else if (currentStatus == "Delivered")
+                                        {
+                                            <MudChip Size="Size.Large" 
+                                                   Color="Color.Success" 
+                                                   Icon="@Icons.Material.Filled.CheckCircle"
+                                                   Style="width: 100%; justify-content: center; padding: 12px; font-weight: 600;">
+                                                Order Completed
+                                            </MudChip>
+                                        }
+                                        else if (currentStatus == "Cancelled")
+                                        {
+                                            <MudChip Size="Size.Large" 
+                                                   Color="Color.Error" 
+                                                   Icon="@Icons.Material.Filled.Cancel"
+                                                   Style="width: 100%; justify-content: center; padding: 12px; font-weight: 600;">
+                                                Order Cancelled
+                                            </MudChip>
+                                        }
+                                    </MudPaper>
+                                </MudItem>
+                            </MudGrid>
+                        </MudCardContent>
+                        
+                        <MudExpansionPanels MultiExpansion="false" Style="margin: 0 24px 24px 24px;">
+                            <MudExpansionPanel Text="View Order Items" Icon="@Icons.Material.Filled.ShoppingCart">
+                                <MudCardContent>
+                                    @if (HasOrderItems(order))
+                                    {
+                                        <MudTable Items="@GetOrderItems(order)" Hover="true" Dense="true" Class="mb-4" Style="border-radius: 8px; overflow: hidden;">
+                                            <HeaderContent>
+                                                <MudTh>Dish Name</MudTh>
+                                                <MudTh>Quantity</MudTh>
+                                                <MudTh>Unit Price</MudTh>
+                                                <MudTh>Subtotal</MudTh>
+                                            </HeaderContent>
+                                            <RowTemplate>
+                                                @{
+                                                    var item = (JsonElement)context;
+                                                }
+                                                <MudTd>
+                                                    <MudText Typo="Typo.body1" Style="font-weight: 600;">
+                                                        @GetItemDishName(item)
+                                                    </MudText>
+                                                </MudTd>
+                                                <MudTd>
+                                                    <MudChip Size="Size.Small" Color="Color.Primary">
+                                                        @GetItemQuantity(item)
+                                                    </MudChip>
+                                                </MudTd>
+                                                <MudTd>Rs. @GetItemPrice(item).ToString("F2")</MudTd>
+                                                <MudTd>
+                                                    <MudText Typo="Typo.body1" Style="font-weight: 700; color: #7B1FA2;">
+                                                        Rs. @((GetItemPrice(item) * GetItemQuantity(item)).ToString("F2"))
+                                                    </MudText>
+                                                </MudTd>
+                                            </RowTemplate>
+                                        </MudTable>
+                                    }
+                                    else
+                                    {
+                                        <MudText Typo="Typo.body2" Class="mb-4" Style="color: #999;">
+                                            No items found in this order
+                                        </MudText>
+                                    }
+                                </MudCardContent>
+                            </MudExpansionPanel>
+                        </MudExpansionPanels>
+                    </MudCard>
+                </MudItem>
+                index++;
+            }
+        </MudGrid>
+    }
+    else if (!_loading)
+    {
+        <MudPaper Elevation="2" Class="pa-8" Style="border-radius: 16px; text-align: center; background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);">
+            <MudIcon Icon="@Icons.Material.Filled.Receipt" Size="Size.Large" Style="font-size: 64px; color: #999; margin-bottom: 16px;" />
+            <MudText Typo="Typo.h6" Style="color: #666; margin-bottom: 8px;">No orders yet</MudText>
+            <MudText Typo="Typo.body2" Style="color: #999;">You haven't received any orders. Orders will appear here when customers place them.</MudText>
+        </MudPaper>
+    }
+</MudContainer>
+
+@code {
+    private List<object>? _orders;
+    private bool _loading = true;
+    private readonly HashSet<int> _updatingOrderIds = new();
+    private CancellationTokenSource? _refreshCts;
+    private int _lastOrderCount;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!AuthService.IsAuthenticated() || AuthService.GetUserRole() != "Restaurant")
+        {
+            return;
+        }
+        
+        await LoadOrders(showFullSpinner: true);
+        StartAutoRefresh();
+    }
+
+    private async Task LoadOrders(bool showFullSpinner = true)
+    {
+        if (showFullSpinner)
+        {
+            _loading = true;
+        }
+
+        try
+        {
+            var token = AuthService.GetToken();
+            if (string.IsNullOrEmpty(token))
+            {
+                Snackbar.Add("Please login to view orders", Severity.Warning);
+                return;
+            }
+
+            var result = await OrderService.GetRestaurantOrdersAsync();
+            if (result?.Success == true && result.Data != null)
+            {
+                _orders = ConvertToObjectList(result.Data);
+                ApplyOrderSorting();
+                NotifyOnNewOrders();
+            }
+            else
+            {
+                _orders = new List<object>();
+                if (result != null && !result.Success)
+                {
+                    Snackbar.Add(result.Message ?? "Failed to load orders", Severity.Warning);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading orders: {ex.Message}", Severity.Error);
+            _orders = new List<object>();
+        }
+        finally
+        {
+            if (showFullSpinner)
+            {
+                _loading = false;
+            }
+            else
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+    }
+
+    private async Task UpdateOrderStatus(int orderId, int status)
+    {
+        if (_updatingOrderIds.Contains(orderId))
+        {
+            return;
+        }
+
+        _updatingOrderIds.Add(orderId);
+        try
+        {
+            var statusUpdate = new { status = status };
+            var result = await OrderService.UpdateOrderStatusAsync(orderId, statusUpdate);
+            
+            if (result?.Success == true)
+            {
+                var statusName = status switch
+                {
+                    2 => "Preparing",
+                    3 => "Delivered",
+                    4 => "Cancelled",
+                    _ => "Unknown"
+                };
+                Snackbar.Add($"Order status updated to {statusName}", Severity.Success);
+                UpdateOrderStatusLocally(orderId, status);
+                ApplyOrderSorting();
+                await InvokeAsync(StateHasChanged);
+            }
+            else
+            {
+                Snackbar.Add(result?.Message ?? "Failed to update order status", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error updating order status: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _updatingOrderIds.Remove(orderId);
+        }
+    }
+
+    private bool IsUpdatingOrder(int orderId) => _updatingOrderIds.Contains(orderId);
+
+    private int GetOrderId(object order)
+    {
+        if (order is JsonElement json)
+            return json.TryGetProperty("id", out var id) ? id.GetInt32() : 0;
+        return 0;
+    }
+
+    private decimal GetOrderAmount(object order)
+    {
+        if (order is JsonElement json)
+            return json.TryGetProperty("totalAmount", out var amount) ? amount.GetDecimal() : 0;
+        return 0;
+    }
+
+    private string GetOrderStatus(object order)
+    {
+        if (order is JsonElement json)
+        {
+            if (json.TryGetProperty("status", out var status))
+            {
+                var statusValue = status.GetInt32();
+                return statusValue switch
+                {
+                    1 => "Pending",
+                    2 => "Preparing",
+                    3 => "Delivered",
+                    4 => "Cancelled",
+                    _ => "Unknown"
+                };
+            }
+        }
+        return "Unknown";
+    }
+
+    private int GetOrderStatusValue(object order)
+    {
+        if (order is JsonElement json && json.TryGetProperty("status", out var status))
+        {
+            return status.GetInt32();
+        }
+        return 0;
+    }
+
+    private Color GetStatusColor(string status)
+    {
+        return status switch
+        {
+            "Pending" => Color.Warning,
+            "Preparing" => Color.Info,
+            "Delivered" => Color.Success,
+            "Cancelled" => Color.Error,
+            _ => Color.Default
+        };
+    }
+
+    private string GetStatusIcon(string status)
+    {
+        return status switch
+        {
+            "Pending" => Icons.Material.Filled.Schedule,
+            "Preparing" => Icons.Material.Filled.Restaurant,
+            "Delivered" => Icons.Material.Filled.CheckCircle,
+            "Cancelled" => Icons.Material.Filled.Cancel,
+            _ => Icons.Material.Filled.Help
+        };
+    }
+
+    private string GetOrderDateTime(object order)
+    {
+        if (order is JsonElement json)
+        {
+            if (json.TryGetProperty("createdAt", out var date))
+            {
+                return DateTimeDisplayHelper.FormatPakistan(date);
+            }
+        }
+        return "N/A";
+    }
+
+    private DateTime GetOrderCreatedAtUtc(object order)
+    {
+        if (order is not JsonElement json || !json.TryGetProperty("createdAt", out var createdAt))
+        {
+            return DateTime.MinValue;
+        }
+
+        if (createdAt.ValueKind == JsonValueKind.String &&
+            DateTimeOffset.TryParse(createdAt.GetString(), out var parsed))
+        {
+            return parsed.UtcDateTime;
+        }
+
+        if (createdAt.TryGetDateTime(out var dt))
+        {
+            return DateTime.SpecifyKind(dt, DateTimeKind.Utc);
+        }
+
+        return DateTime.MinValue;
+    }
+
+    private static List<object> ConvertToObjectList(object data)
+    {
+        if (data is JsonElement json)
+        {
+            if (json.ValueKind == JsonValueKind.Array)
+            {
+                return json.EnumerateArray().Select(item => (object)item).ToList();
+            }
+
+            return new List<object> { json };
+        }
+
+        return new List<object> { data };
+    }
+
+    private void ApplyOrderSorting()
+    {
+        if (_orders == null)
+        {
+            return;
+        }
+
+        _orders = _orders
+            .OrderByDescending(GetOrderCreatedAtUtc)
+            .ToList();
+    }
+
+    private void UpdateOrderStatusLocally(int orderId, int status)
+    {
+        if (_orders == null)
+        {
+            return;
+        }
+
+        for (var i = 0; i < _orders.Count; i++)
+        {
+            if (_orders[i] is JsonElement json &&
+                json.TryGetProperty("id", out var idProp) &&
+                idProp.GetInt32() == orderId)
+            {
+                using var doc = JsonDocument.Parse(json.GetRawText());
+                var map = new Dictionary<string, object?>();
+
+                foreach (var prop in doc.RootElement.EnumerateObject())
+                {
+                    map[prop.Name] = prop.Name == "status" ? status : prop.Value;
+                }
+
+                var updatedJson = JsonSerializer.SerializeToElement(map);
+                _orders[i] = updatedJson;
+                return;
+            }
+        }
+    }
+
+    private void NotifyOnNewOrders()
+    {
+        var currentCount = _orders?.Count ?? 0;
+        if (_lastOrderCount > 0 && currentCount > _lastOrderCount)
+        {
+            var delta = currentCount - _lastOrderCount;
+            Snackbar.Add(
+                delta == 1 ? "New order received." : $"{delta} new orders received.",
+                Severity.Success);
+        }
+
+        _lastOrderCount = currentCount;
+    }
+
+    private void StartAutoRefresh()
+    {
+        _refreshCts = new CancellationTokenSource();
+        _ = RefreshLoopAsync(_refreshCts.Token);
+    }
+
+    private async Task RefreshLoopAsync(CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(25), ct);
+                if (_updatingOrderIds.Count != 0)
+                {
+                    continue;
+                }
+
+                await InvokeAsync(async () => await LoadOrders(showFullSpinner: false));
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // normal on dispose
+        }
+        catch
+        {
+            // ignore background refresh errors
+        }
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            _refreshCts?.Cancel();
+        }
+        catch
+        {
+            // ignore
+        }
+
+        _refreshCts?.Dispose();
+    }
+
+    private bool HasOrderItems(object order)
+    {
+        if (order is JsonElement json)
+        {
+            if (json.TryGetProperty("orderItems", out var items) && items.ValueKind == JsonValueKind.Array)
+                return items.GetArrayLength() > 0;
+        }
+        return false;
+    }
+
+    private List<object> GetOrderItems(object order)
+    {
+        if (order is JsonElement json)
+        {
+            if (json.TryGetProperty("orderItems", out var items) && items.ValueKind == JsonValueKind.Array)
+            {
+                var itemsList = new List<object>();
+                foreach (var item in items.EnumerateArray())
+                {
+                    itemsList.Add(item);
+                }
+                return itemsList;
+            }
+        }
+        return new List<object>();
+    }
+
+    private string GetItemDishName(object item)
+    {
+        if (item is JsonElement json)
+        {
+            if (json.TryGetProperty("dish", out var dish) && dish.ValueKind == JsonValueKind.Object)
+            {
+                if (dish.TryGetProperty("name", out var name))
+                    return name.GetString() ?? "Unknown Dish";
+            }
+            if (json.TryGetProperty("dishName", out var dishName))
+                return dishName.GetString() ?? "Unknown Dish";
+        }
+        return "Unknown Dish";
+    }
+
+    private int GetItemQuantity(object item)
+    {
+        if (item is JsonElement json)
+            return json.TryGetProperty("quantity", out var qty) ? qty.GetInt32() : 0;
+        return 0;
+    }
+
+    private decimal GetItemPrice(object item)
+    {
+        if (item is JsonElement json)
+            return json.TryGetProperty("price", out var price) ? price.GetDecimal() : 0;
+        return 0;
+    }
+
+    private string GetOrderFullName(object order)
+    {
+        if (order is JsonElement json)
+            return json.TryGetProperty("fullName", out var name) ? name.GetString() ?? "" : "";
+        return "";
+    }
+
+    private string GetOrderAddress(object order)
+    {
+        if (order is JsonElement json)
+            return json.TryGetProperty("address", out var addr) ? addr.GetString() ?? "" : "";
+        return "";
+    }
+
+    private string GetOrderPhone(object order)
+    {
+        if (order is JsonElement json)
+            return json.TryGetProperty("phone", out var phone) ? phone.GetString() ?? "" : "";
+        return "";
+    }
+
+    private string GetOrderSpecialInstructions(object order)
+    {
+        if (order is JsonElement json)
+        {
+            if (json.TryGetProperty("specialInstructions", out var instructions))
+            {
+                if (instructions.ValueKind == JsonValueKind.Null)
+                    return "";
+                return instructions.GetString() ?? "";
+            }
+        }
+        return "";
+    }
+}
+

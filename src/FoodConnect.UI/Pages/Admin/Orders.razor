@@ -1,0 +1,392 @@
+@page "/admin/orders"
+@attribute [Authorize(Roles = "Admin")]
+@using FoodConnect.UI.Services
+@using FoodConnect.UI.Shared
+@inject IOrderService OrderService
+@inject ISnackbar Snackbar
+@inject IDialogService DialogService
+@using MudBlazor
+@using System.Text.Json
+@using System.Linq
+
+<PageTitle>All Orders - FoodConnect</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="page-enter fc-responsive-page">
+    <MudText Typo="Typo.h4" Class="mb-4 gradient-text" Style="font-weight: 800;">All Orders</MudText>
+    
+    @if (_loading)
+    {
+        <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+    }
+    else if (_orders != null && _orders.Any())
+    {
+        <!-- Search and Filter Section -->
+        <MudPaper Elevation="1" Class="pa-4 mb-4">
+            <MudGrid>
+                <MudItem xs="12" md="6">
+                    <MudTextField @bind-Value="_searchText" 
+                                   @bind-Value:after="ApplyFilters"
+                                   Placeholder="Search by customer, restaurant, or order ID..." 
+                                   Variant="Variant.Outlined"
+                                   Adornment="Adornment.Start"
+                                   AdornmentIcon="@Icons.Material.Filled.Search"
+                                   Immediate="true" />
+                </MudItem>
+                <MudItem xs="12" md="3">
+                    <MudSelect @bind-Value="_filterByStatus" 
+                               Label="Filter by Status" 
+                               Variant="Variant.Outlined"
+                               Immediate="true"
+                               OnSelectionChanged="OnFilterChanged">
+                        <MudSelectItem Value="@((string?)null)">All Statuses</MudSelectItem>
+                        <MudSelectItem Value="@("1")">Pending</MudSelectItem>
+                        <MudSelectItem Value="@("2")">Preparing</MudSelectItem>
+                        <MudSelectItem Value="@("3")">Delivered</MudSelectItem>
+                        <MudSelectItem Value="@("4")">Cancelled</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" md="3">
+                    <MudButton Variant="Variant.Text" 
+                               Color="Color.Default" 
+                               OnClick="ClearFilters"
+                               StartIcon="@Icons.Material.Filled.Clear">
+                        Clear Filters
+                    </MudButton>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+
+        <MudText Typo="Typo.body1" Class="mb-4" Style="color: #666;">
+            Showing <strong>@_filteredOrders.Count</strong> of <strong>@_orders.Count</strong> orders
+        </MudText>
+        
+        <MudTable Items="@_filteredOrders" Hover="true" Striped="true" Dense="true" Elevation="2" Class="table-modern">
+            <HeaderContent>
+                <MudTh>Order ID</MudTh>
+                <MudTh>Customer</MudTh>
+                <MudTh>Restaurant</MudTh>
+                <MudTh>Amount</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Date</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>#@GetOrderId(context)</MudTd>
+                <MudTd>@GetCustomerName(context)</MudTd>
+                <MudTd>@GetRestaurantName(context)</MudTd>
+                <MudTd>
+                    <MudText Typo="Typo.body1" Style="font-weight: 600; color: #2e7d32;">
+                        Rs. @GetOrderAmount(context).ToString("F2")
+                    </MudText>
+                </MudTd>
+                <MudTd>
+                    <MudChip Size="Size.Small" Color="@GetStatusColor(GetOrderStatus(context))">
+                        @GetOrderStatus(context)
+                    </MudChip>
+                </MudTd>
+                <MudTd>
+                    <MudText Typo="Typo.body2" Style="color: #666;">
+                        @GetFormattedDate(context)
+                    </MudText>
+                </MudTd>
+                <MudTd>
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" 
+                               OnClick="@(() => ViewOrderDetails(GetOrderId(context)))">
+                        View Details
+                    </MudButton>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+    else if (_orders != null && !_orders.Any())
+    {
+        <MudAlert Severity="Severity.Info" Class="mt-4">
+            No orders found.
+        </MudAlert>
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Error" Class="mt-4">
+            Failed to load orders. Please try again.
+        </MudAlert>
+    }
+</MudContainer>
+
+@code {
+    private List<object>? _orders;
+    private List<object> _filteredOrders = new();
+    private bool _loading = true;
+    private string _searchText = string.Empty;
+    private string? _filterByStatus;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadOrders();
+    }
+
+    private async Task LoadOrders()
+    {
+        try
+        {
+            _loading = true;
+            var result = await OrderService.GetAllOrdersAsync();
+            
+            if (result?.Success == true && result.Data != null)
+            {
+                var jsonString = JsonSerializer.Serialize(result.Data);
+                var jsonElement = JsonSerializer.Deserialize<JsonElement>(jsonString);
+                
+                if (jsonElement.ValueKind == JsonValueKind.Array)
+                {
+                    _orders = JsonSerializer.Deserialize<List<object>>(jsonString) ?? new();
+                }
+                else
+                {
+                    _orders = new List<object> { result.Data };
+                }
+                
+                ApplyFilters();
+            }
+            else
+            {
+                _orders = new List<object>();
+                if (result != null && !result.Success)
+                {
+                    Snackbar.Add($"Error loading orders: {result.Message}", Severity.Warning);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading orders: {ex.Message}", Severity.Error);
+            _orders = new List<object>();
+        }
+        finally
+        {
+            _loading = false;
+            StateHasChanged();
+        }
+    }
+
+    private void OnFilterChanged()
+    {
+        ApplyFilters();
+        StateHasChanged();
+    }
+
+    private void ClearFilters()
+    {
+        _searchText = string.Empty;
+        _filterByStatus = null;
+        ApplyFilters();
+        StateHasChanged();
+    }
+
+    private void ApplyFilters()
+    {
+        if (_orders == null)
+        {
+            _filteredOrders = new List<object>();
+            return;
+        }
+
+        _filteredOrders = _orders.Where(order =>
+        {
+            // Search filter
+            if (!string.IsNullOrWhiteSpace(_searchText))
+            {
+                var customerName = GetCustomerName(order).ToLower();
+                var restaurantName = GetRestaurantName(order).ToLower();
+                var orderId = GetOrderId(order).ToString();
+                var searchLower = _searchText.ToLower();
+                
+                if (!customerName.Contains(searchLower) && 
+                    !restaurantName.Contains(searchLower) && 
+                    !orderId.Contains(searchLower))
+                {
+                    return false;
+                }
+            }
+
+            // Status filter
+            if (!string.IsNullOrWhiteSpace(_filterByStatus))
+            {
+                var status = GetOrderStatus(order);
+                var statusValue = GetOrderStatusValue(order);
+                if (_filterByStatus != statusValue.ToString())
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }).ToList();
+    }
+
+    private int GetOrderId(object order)
+    {
+        if (order is JsonElement json)
+            return json.TryGetProperty("id", out var id) ? id.GetInt32() : 0;
+        return 0;
+    }
+
+    private string GetCustomerName(object order)
+    {
+        if (order is JsonElement json)
+        {
+            // Support nested customer object
+            if (json.TryGetProperty("customer", out var customer) && customer.ValueKind == JsonValueKind.Object)
+            {
+                return customer.TryGetProperty("name", out var name) ? name.GetString() ?? "Unknown" : "Unknown";
+            }
+
+            // Support PascalCase nested object
+            if (json.TryGetProperty("Customer", out var customerPascal) && customerPascal.ValueKind == JsonValueKind.Object)
+            {
+                return customerPascal.TryGetProperty("Name", out var name) ? name.GetString() ?? "Unknown" : "Unknown";
+            }
+
+            // Support flattened fields from different API shapes
+            if (json.TryGetProperty("customerName", out var customerName) && customerName.ValueKind == JsonValueKind.String)
+            {
+                return customerName.GetString() ?? "Unknown";
+            }
+
+            if (json.TryGetProperty("fullName", out var fullName) && fullName.ValueKind == JsonValueKind.String)
+            {
+                return fullName.GetString() ?? "Unknown";
+            }
+        }
+        return "Unknown";
+    }
+
+    private string GetRestaurantName(object order)
+    {
+        if (order is JsonElement json)
+        {
+            // Support nested restaurant object
+            if (json.TryGetProperty("restaurant", out var restaurant) && restaurant.ValueKind == JsonValueKind.Object)
+            {
+                if (restaurant.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String)
+                {
+                    var value = name.GetString();
+                    if (!string.IsNullOrWhiteSpace(value))
+                        return value;
+                }
+            }
+
+            // Support PascalCase nested object
+            if (json.TryGetProperty("Restaurant", out var restaurantPascal) && restaurantPascal.ValueKind == JsonValueKind.Object)
+            {
+                if (restaurantPascal.TryGetProperty("Name", out var name) && name.ValueKind == JsonValueKind.String)
+                {
+                    var value = name.GetString();
+                    if (!string.IsNullOrWhiteSpace(value))
+                        return value;
+                }
+            }
+
+            // Support flattened fields from different API shapes
+            if (json.TryGetProperty("restaurantName", out var restaurantName) && restaurantName.ValueKind == JsonValueKind.String)
+            {
+                var value = restaurantName.GetString();
+                if (!string.IsNullOrWhiteSpace(value))
+                    return value;
+            }
+
+            // Fallback: derive restaurant name from first order item's dish
+            if (json.TryGetProperty("orderItems", out var orderItems) && orderItems.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in orderItems.EnumerateArray())
+                {
+                    if (item.TryGetProperty("dish", out var dish) && dish.ValueKind == JsonValueKind.Object)
+                    {
+                        if (dish.TryGetProperty("restaurant", out var dishRestaurant) && dishRestaurant.ValueKind == JsonValueKind.Object)
+                        {
+                            if (dishRestaurant.TryGetProperty("name", out var fallbackName) && fallbackName.ValueKind == JsonValueKind.String)
+                            {
+                                var value = fallbackName.GetString();
+                                if (!string.IsNullOrWhiteSpace(value))
+                                    return value;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return "Unknown";
+    }
+
+    private decimal GetOrderAmount(object order)
+    {
+        if (order is JsonElement json)
+            return json.TryGetProperty("totalAmount", out var amount) ? amount.GetDecimal() : 0;
+        return 0;
+    }
+
+    private string GetOrderStatus(object order)
+    {
+        if (order is JsonElement json && json.TryGetProperty("status", out var status))
+        {
+            var statusValue = status.GetInt32();
+            return statusValue switch
+            {
+                1 => "Pending",
+                2 => "Preparing",
+                3 => "Delivered",
+                4 => "Cancelled",
+                _ => "Unknown"
+            };
+        }
+        return "Unknown";
+    }
+
+    private int GetOrderStatusValue(object order)
+    {
+        if (order is JsonElement json && json.TryGetProperty("status", out var status))
+        {
+            return status.GetInt32();
+        }
+        return 0;
+    }
+
+    private Color GetStatusColor(string status)
+    {
+        return status switch
+        {
+            "Pending" => Color.Warning,
+            "Preparing" => Color.Info,
+            "Delivered" => Color.Success,
+            "Cancelled" => Color.Error,
+            _ => Color.Default
+        };
+    }
+
+    private string GetFormattedDate(object order)
+    {
+        if (order is JsonElement json && json.TryGetProperty("createdAt", out var createdAt))
+        {
+            return DateTimeDisplayHelper.FormatPakistan(createdAt);
+        }
+        return "N/A";
+    }
+
+    private async Task ViewOrderDetails(int orderId)
+    {
+        var parameters = new DialogParameters
+        {
+            ["OrderId"] = orderId
+        };
+
+        var options = new DialogOptions 
+        { 
+            CloseButton = true, 
+            MaxWidth = MaxWidth.Large, 
+            FullWidth = true 
+        };
+
+        var dialog = await DialogService.ShowAsync<OrderDetailsDialog>("Order Details", parameters, options);
+        await dialog.Result;
+    }
+}
+

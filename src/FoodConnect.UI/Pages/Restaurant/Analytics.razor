@@ -1,0 +1,500 @@
+@page "/restaurant/analytics"
+@attribute [Authorize(Roles = "Restaurant")]
+@using FoodConnect.UI.Services
+@inject IOrderService OrderService
+@inject IDishService DishService
+@inject ICoinService CoinService
+@inject IRestaurantService RestaurantService
+@inject ISnackbar Snackbar
+@using MudBlazor
+@using System.Text.Json
+@using System.Linq
+
+<PageTitle>Analytics - FoodConnect</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="page-enter">
+    <div style="margin-bottom: 40px; text-align: center;">
+        <MudText Typo="Typo.h3" Class="gradient-text mb-2" Style="font-weight: 800; letter-spacing: -0.5px;">
+            📊 Restaurant Analytics
+        </MudText>
+        <MudText Typo="Typo.body1" Style="color: #666; font-size: 18px;">
+            Track your performance and popular dishes
+        </MudText>
+    </div>
+
+    @if (_loading)
+    {
+        <MudProgressLinear Color="Color.Primary" Indeterminate="true" Class="my-4" />
+    }
+    else
+    {
+        <!-- Key Metrics -->
+        <MudGrid Spacing="3" Class="mb-4">
+            <MudItem xs="12" sm="6" md="3">
+                <MudCard Class="restaurant-card animated-button floating" Elevation="4" Style="border-radius: 16px; overflow: hidden; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                    <MudCardContent Style="padding: 24px; text-align: center;">
+                        <MudIcon Icon="@Icons.Material.Filled.MonetizationOn" Size="Size.Large" Style="color: white; font-size: 40px; margin-bottom: 12px;" />
+                        <MudText Typo="Typo.h5" Style="color: white; font-weight: 700; margin-bottom: 4px;">
+                            Rs. @_totalEarnings.ToString("F2")
+                        </MudText>
+                        <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.9);">
+                            Total Earnings
+                        </MudText>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" md="3">
+                <MudCard Class="restaurant-card animated-button floating" Elevation="4" Style="border-radius: 16px; overflow: hidden; background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);">
+                    <MudCardContent Style="padding: 24px; text-align: center;">
+                        <MudIcon Icon="@Icons.Material.Filled.Receipt" Size="Size.Large" Style="color: white; font-size: 40px; margin-bottom: 12px;" />
+                        <MudText Typo="Typo.h5" Style="color: white; font-weight: 700; margin-bottom: 4px;">
+                            @_totalOrders
+                        </MudText>
+                        <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.9);">
+                            Total Orders
+                        </MudText>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" md="3">
+                <MudCard Class="restaurant-card animated-button floating" Elevation="4" Style="border-radius: 16px; overflow: hidden; background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);">
+                    <MudCardContent Style="padding: 24px; text-align: center;">
+                        <MudIcon Icon="@Icons.Material.Filled.RestaurantMenu" Size="Size.Large" Style="color: white; font-size: 40px; margin-bottom: 12px;" />
+                        <MudText Typo="Typo.h5" Style="color: white; font-weight: 700; margin-bottom: 4px;">
+                            @_totalDishes
+                        </MudText>
+                        <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.9);">
+                            Active Dishes
+                        </MudText>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" md="3">
+                <MudCard Class="restaurant-card animated-button floating" Elevation="4" Style="border-radius: 16px; overflow: hidden; background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">
+                    <MudCardContent Style="padding: 24px; text-align: center;">
+                        <MudIcon Icon="@Icons.Material.Filled.TrendingUp" Size="Size.Large" Style="color: white; font-size: 40px; margin-bottom: 12px;" />
+                        <MudText Typo="Typo.h5" Style="color: white; font-weight: 700; margin-bottom: 4px;">
+                            Rs. @_averageOrderValue.ToString("F2")
+                        </MudText>
+                        <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.9);">
+                            Avg Order Value
+                        </MudText>
+                    </MudCardContent>
+                </MudCard>
+            </MudItem>
+        </MudGrid>
+
+        <!-- Popular Dishes -->
+        @if (_popularDishes.Any())
+        {
+            <MudPaper Elevation="2" Class="pa-4 mb-4" Style="border-radius: 16px;">
+                <MudText Typo="Typo.h5" Class="mb-3" Style="font-weight: 700; color: #2c3e50;">
+                    🔥 Popular Dishes
+                </MudText>
+                <MudText Typo="Typo.body2" Style="color: #666; margin-bottom: 20px;">
+                    Your top-selling dishes based on order history
+                </MudText>
+                <MudGrid Spacing="2">
+                    @{
+                        int rank = 1;
+                    }
+                    @foreach (var dish in _popularDishes.Take(5))
+                    {
+                        <MudItem xs="12" sm="6" md="4">
+                            <MudCard Class="restaurant-card" Elevation="2" Style="border-radius: 12px; overflow: hidden;">
+                                <MudCardContent Style="padding: 20px;">
+                                    <div style="display: flex; align-items: center; gap: 16px;">
+                                        <div style="width: 50px; height: 50px; border-radius: 12px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 20px;">
+                                            #@rank
+                                        </div>
+                                        <div style="flex: 1;">
+                                            <MudText Typo="Typo.h6" Style="font-weight: 600; color: #2c3e50; margin-bottom: 4px;">
+                                                @GetDishName(dish)
+                                            </MudText>
+                                            <MudText Typo="Typo.body2" Style="color: #666;">
+                                                @GetDishOrders(dish) order(s)
+                                            </MudText>
+                                        </div>
+                                        <MudChip Size="Size.Small" Color="Color.Success" Variant="Variant.Filled">
+                                            Rs. @GetDishRevenue(dish).ToString("F2")
+                                        </MudChip>
+                                    </div>
+                                </MudCardContent>
+                            </MudCard>
+                        </MudItem>
+                        rank++;
+                    }
+                </MudGrid>
+            </MudPaper>
+        }
+
+        <!-- Order Status Breakdown -->
+        <MudPaper Elevation="2" Class="pa-4 mb-4" Style="border-radius: 16px;">
+            <MudText Typo="Typo.h5" Class="mb-3" Style="font-weight: 700; color: #2c3e50;">
+                📈 Order Status Breakdown
+            </MudText>
+            <MudGrid Spacing="2">
+                <MudItem xs="12" sm="6" md="3">
+                    <MudPaper Elevation="1" Class="pa-3" Style="border-radius: 12px; background: linear-gradient(135deg, rgba(255, 193, 7, 0.1) 0%, rgba(255, 193, 7, 0.05) 100%);">
+                        <MudText Typo="Typo.h6" Style="color: #ff9800; font-weight: 700;">
+                            @_pendingOrders
+                        </MudText>
+                        <MudText Typo="Typo.body2" Style="color: #666;">
+                            Pending Orders
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="3">
+                    <MudPaper Elevation="1" Class="pa-3" Style="border-radius: 12px; background: linear-gradient(135deg, rgba(33, 150, 243, 0.1) 0%, rgba(33, 150, 243, 0.05) 100%);">
+                        <MudText Typo="Typo.h6" Style="color: #2196f3; font-weight: 700;">
+                            @_preparingOrders
+                        </MudText>
+                        <MudText Typo="Typo.body2" Style="color: #666;">
+                            Preparing
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="3">
+                    <MudPaper Elevation="1" Class="pa-3" Style="border-radius: 12px; background: linear-gradient(135deg, rgba(76, 175, 80, 0.1) 0%, rgba(76, 175, 80, 0.05) 100%);">
+                        <MudText Typo="Typo.h6" Style="color: #4caf50; font-weight: 700;">
+                            @_deliveredOrders
+                        </MudText>
+                        <MudText Typo="Typo.body2" Style="color: #666;">
+                            Delivered
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="3">
+                    <MudPaper Elevation="1" Class="pa-3" Style="border-radius: 12px; background: linear-gradient(135deg, rgba(244, 67, 54, 0.1) 0%, rgba(244, 67, 54, 0.05) 100%);">
+                        <MudText Typo="Typo.h6" Style="color: #f44336; font-weight: 700;">
+                            @_cancelledOrders
+                        </MudText>
+                        <MudText Typo="Typo.body2" Style="color: #666;">
+                            Cancelled
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+
+        <!-- Recent Orders Summary -->
+        @if (_recentOrders.Any())
+        {
+            <MudPaper Elevation="2" Class="pa-4" Style="border-radius: 16px;">
+                <MudText Typo="Typo.h5" Class="mb-3" Style="font-weight: 700; color: #2c3e50;">
+                    📋 Recent Orders Summary
+                </MudText>
+                <MudTable Items="@_recentOrders.Take(10)" Hover="true" Dense="true">
+                    <HeaderContent>
+                        <MudTh>Order ID</MudTh>
+                        <MudTh>Customer</MudTh>
+                        <MudTh>Amount</MudTh>
+                        <MudTh>Status</MudTh>
+                        <MudTh>Date</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>#@GetOrderId(context)</MudTd>
+                        <MudTd>@GetCustomerName(context)</MudTd>
+                        <MudTd>
+                            <MudText Typo="Typo.body1" Style="font-weight: 600; color: #2e7d32;">
+                                Rs. @GetOrderAmount(context).ToString("F2")
+                            </MudText>
+                        </MudTd>
+                        <MudTd>
+                            <MudChip Size="Size.Small" Color="@GetStatusColor(GetOrderStatus(context))">
+                                @GetOrderStatus(context)
+                            </MudChip>
+                        </MudTd>
+                        <MudTd>
+                            <MudText Typo="Typo.body2" Style="color: #666;">
+                                @GetFormattedDate(context)
+                            </MudText>
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            </MudPaper>
+        }
+    }
+</MudContainer>
+
+@code {
+    private bool _loading = true;
+    private decimal _totalEarnings = 0;
+    private int _totalOrders = 0;
+    private int _totalDishes = 0;
+    private decimal _averageOrderValue = 0;
+    private int _pendingOrders = 0;
+    private int _preparingOrders = 0;
+    private int _deliveredOrders = 0;
+    private int _cancelledOrders = 0;
+    private List<object> _popularDishes = new();
+    private List<object> _recentOrders = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAnalytics();
+    }
+
+    private async Task LoadAnalytics()
+    {
+        try
+        {
+            _loading = true;
+
+            // Get coins (earnings)
+            var coinsResult = await CoinService.GetMyCoinsAsync();
+            if (coinsResult?.Success == true)
+            {
+                _totalEarnings = coinsResult.Data;
+            }
+
+            // Get orders
+            var ordersResult = await OrderService.GetRestaurantOrdersAsync();
+            if (ordersResult?.Success == true && ordersResult.Data != null)
+            {
+                var jsonString = JsonSerializer.Serialize(ordersResult.Data);
+                var jsonElement = JsonSerializer.Deserialize<JsonElement>(jsonString);
+                
+                if (jsonElement.ValueKind == JsonValueKind.Array)
+                {
+                    _recentOrders = JsonSerializer.Deserialize<List<object>>(jsonString) ?? new();
+                    _totalOrders = _recentOrders.Count;
+
+                    // Calculate status breakdown
+                    _pendingOrders = _recentOrders.Count(o => GetOrderStatus(o) == "Pending");
+                    _preparingOrders = _recentOrders.Count(o => GetOrderStatus(o) == "Preparing");
+                    _deliveredOrders = _recentOrders.Count(o => GetOrderStatus(o) == "Delivered");
+                    _cancelledOrders = _recentOrders.Count(o => GetOrderStatus(o) == "Cancelled");
+
+                    // Calculate average order value from delivered orders
+                    var deliveredOrders = _recentOrders.Where(o => GetOrderStatus(o) == "Delivered").ToList();
+                    if (deliveredOrders.Any())
+                    {
+                        _averageOrderValue = deliveredOrders.Average(o => GetOrderAmount(o));
+                    }
+
+                    // Calculate popular dishes
+                    CalculatePopularDishes(_recentOrders);
+                }
+            }
+
+            // Get dishes count
+            var dishesResult = await DishService.GetMyDishesAsync();
+            if (dishesResult?.Success == true && dishesResult.Data != null)
+            {
+                var jsonString = JsonSerializer.Serialize(dishesResult.Data);
+                var jsonElement = JsonSerializer.Deserialize<JsonElement>(jsonString);
+                
+                if (jsonElement.ValueKind == JsonValueKind.Array)
+                {
+                    var dishes = JsonSerializer.Deserialize<List<object>>(jsonString) ?? new();
+                    _totalDishes = dishes.Count(d => GetDishStatus(d) == "Available");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading analytics: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void CalculatePopularDishes(List<object> orders)
+    {
+        var dishStats = new Dictionary<int, (string name, int orders, decimal revenue)>();
+        
+        foreach (var order in orders.Where(o => GetOrderStatus(o) == "Delivered"))
+        {
+            var orderItems = GetOrderItems(order);
+            foreach (var item in orderItems)
+            {
+                var dishId = GetItemDishId(item);
+                var dishName = GetItemDishName(item);
+                var quantity = GetItemQuantity(item);
+                var price = GetItemPrice(item);
+                var revenue = price * quantity;
+
+                if (dishStats.ContainsKey(dishId))
+                {
+                    var stats = dishStats[dishId];
+                    dishStats[dishId] = (stats.name, stats.orders + 1, stats.revenue + revenue);
+                }
+                else
+                {
+                    dishStats[dishId] = (dishName, 1, revenue);
+                }
+            }
+        }
+
+        _popularDishes = dishStats.Select(kvp => new
+        {
+            dishId = kvp.Key,
+            name = kvp.Value.name,
+            orders = kvp.Value.orders,
+            revenue = kvp.Value.revenue
+        } as object)
+        .OrderByDescending(d => GetDishOrders(d))
+        .ToList();
+    }
+
+    private int GetOrderId(object order)
+    {
+        if (order is JsonElement json)
+            return json.TryGetProperty("id", out var id) ? id.GetInt32() : 0;
+        return 0;
+    }
+
+    private string GetCustomerName(object order)
+    {
+        if (order is JsonElement json)
+        {
+            if (json.TryGetProperty("customer", out var customer) && customer.ValueKind == JsonValueKind.Object)
+            {
+                return customer.TryGetProperty("name", out var name) ? name.GetString() ?? "Unknown" : "Unknown";
+            }
+            return json.TryGetProperty("fullName", out var fullName) ? fullName.GetString() ?? "Unknown" : "Unknown";
+        }
+        return "Unknown";
+    }
+
+    private decimal GetOrderAmount(object order)
+    {
+        if (order is JsonElement json)
+            return json.TryGetProperty("totalAmount", out var amount) ? amount.GetDecimal() : 0;
+        return 0;
+    }
+
+    private string GetOrderStatus(object order)
+    {
+        if (order is JsonElement json && json.TryGetProperty("status", out var status))
+        {
+            var statusValue = status.GetInt32();
+            return statusValue switch
+            {
+                1 => "Pending",
+                2 => "Preparing",
+                3 => "Delivered",
+                4 => "Cancelled",
+                _ => "Unknown"
+            };
+        }
+        return "Unknown";
+    }
+
+    private Color GetStatusColor(string status)
+    {
+        return status switch
+        {
+            "Pending" => Color.Warning,
+            "Preparing" => Color.Info,
+            "Delivered" => Color.Success,
+            "Cancelled" => Color.Error,
+            _ => Color.Default
+        };
+    }
+
+    private string GetFormattedDate(object order)
+    {
+        if (order is JsonElement json && json.TryGetProperty("createdAt", out var createdAt))
+        {
+            return DateTimeDisplayHelper.FormatPakistan(createdAt);
+        }
+        return "N/A";
+    }
+
+    private List<object> GetOrderItems(object order)
+    {
+        if (order is JsonElement json && json.TryGetProperty("orderItems", out var items) && items.ValueKind == JsonValueKind.Array)
+        {
+            var itemsList = new List<object>();
+            foreach (var item in items.EnumerateArray())
+            {
+                itemsList.Add(item);
+            }
+            return itemsList;
+        }
+        return new List<object>();
+    }
+
+    private int GetItemDishId(object item)
+    {
+        if (item is JsonElement json)
+        {
+            if (json.TryGetProperty("dish", out var dish) && dish.ValueKind == JsonValueKind.Object)
+            {
+                return dish.TryGetProperty("id", out var id) ? id.GetInt32() : 0;
+            }
+            return json.TryGetProperty("dishId", out var dishId) ? dishId.GetInt32() : 0;
+        }
+        return 0;
+    }
+
+    private string GetItemDishName(object item)
+    {
+        if (item is JsonElement json)
+        {
+            if (json.TryGetProperty("dish", out var dish) && dish.ValueKind == JsonValueKind.Object)
+            {
+                return dish.TryGetProperty("name", out var name) ? name.GetString() ?? "Unknown" : "Unknown";
+            }
+        }
+        return "Unknown";
+    }
+
+    private int GetItemQuantity(object item)
+    {
+        if (item is JsonElement json)
+            return json.TryGetProperty("quantity", out var quantity) ? quantity.GetInt32() : 0;
+        return 0;
+    }
+
+    private decimal GetItemPrice(object item)
+    {
+        if (item is JsonElement json)
+            return json.TryGetProperty("price", out var price) ? price.GetDecimal() : 0;
+        return 0;
+    }
+
+    private string GetDishName(object dish)
+    {
+        if (dish is JsonElement json)
+            return json.TryGetProperty("name", out var name) ? name.GetString() ?? "Unknown" : "Unknown";
+        return "Unknown";
+    }
+
+    private int GetDishOrders(object dish)
+    {
+        if (dish is JsonElement json)
+            return json.TryGetProperty("orders", out var orders) ? orders.GetInt32() : 0;
+        return 0;
+    }
+
+    private decimal GetDishRevenue(object dish)
+    {
+        if (dish is JsonElement json)
+            return json.TryGetProperty("revenue", out var revenue) ? revenue.GetDecimal() : 0;
+        return 0;
+    }
+
+    private string GetDishStatus(object dish)
+    {
+        if (dish is JsonElement json && json.TryGetProperty("status", out var status))
+        {
+            var statusValue = status.GetInt32();
+            return statusValue switch
+            {
+                1 => "Available",  // DishStatus.Available = 1
+                2 => "Unavailable", // DishStatus.Unavailable = 2
+                _ => "Unknown"
+            };
+        }
+        return "Unknown";
+    }
+}
+
