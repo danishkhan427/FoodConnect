@@ -64,12 +64,8 @@ bld/
 # Visual Studio cache/options directory
 .vs/
 
-# Migration files (keep structure, ignore generated)
-**/Migrations/*.Designer.cs
-
-# Local SQL Server data files (do not commit)
-FoodConnectDB
-FoodConnectDB*
+# Local SQL Server data file at repo root (no extension; do not commit)
+/FoodConnectDB
 *.mdf
 *.ldf
 
