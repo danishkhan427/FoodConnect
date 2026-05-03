@@ -1,5 +1,4 @@
 @page "/admin/orders"
-@attribute [Authorize(Roles = "Admin")]
 @using FoodConnect.UI.Services
 @using FoodConnect.UI.Shared
 @inject IOrderService OrderService
@@ -11,7 +10,7 @@
 
 <PageTitle>All Orders - FoodConnect</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="page-enter fc-responsive-page">
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="page-enter">
     <MudText Typo="Typo.h4" Class="mb-4 gradient-text" Style="font-weight: 800;">All Orders</MudText>
     
     @if (_loading)
@@ -234,27 +233,9 @@
     {
         if (order is JsonElement json)
         {
-            // Support nested customer object
             if (json.TryGetProperty("customer", out var customer) && customer.ValueKind == JsonValueKind.Object)
             {
                 return customer.TryGetProperty("name", out var name) ? name.GetString() ?? "Unknown" : "Unknown";
-            }
-
-            // Support PascalCase nested object
-            if (json.TryGetProperty("Customer", out var customerPascal) && customerPascal.ValueKind == JsonValueKind.Object)
-            {
-                return customerPascal.TryGetProperty("Name", out var name) ? name.GetString() ?? "Unknown" : "Unknown";
-            }
-
-            // Support flattened fields from different API shapes
-            if (json.TryGetProperty("customerName", out var customerName) && customerName.ValueKind == JsonValueKind.String)
-            {
-                return customerName.GetString() ?? "Unknown";
-            }
-
-            if (json.TryGetProperty("fullName", out var fullName) && fullName.ValueKind == JsonValueKind.String)
-            {
-                return fullName.GetString() ?? "Unknown";
             }
         }
         return "Unknown";
@@ -264,54 +245,9 @@
     {
         if (order is JsonElement json)
         {
-            // Support nested restaurant object
             if (json.TryGetProperty("restaurant", out var restaurant) && restaurant.ValueKind == JsonValueKind.Object)
             {
-                if (restaurant.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String)
-                {
-                    var value = name.GetString();
-                    if (!string.IsNullOrWhiteSpace(value))
-                        return value;
-                }
-            }
-
-            // Support PascalCase nested object
-            if (json.TryGetProperty("Restaurant", out var restaurantPascal) && restaurantPascal.ValueKind == JsonValueKind.Object)
-            {
-                if (restaurantPascal.TryGetProperty("Name", out var name) && name.ValueKind == JsonValueKind.String)
-                {
-                    var value = name.GetString();
-                    if (!string.IsNullOrWhiteSpace(value))
-                        return value;
-                }
-            }
-
-            // Support flattened fields from different API shapes
-            if (json.TryGetProperty("restaurantName", out var restaurantName) && restaurantName.ValueKind == JsonValueKind.String)
-            {
-                var value = restaurantName.GetString();
-                if (!string.IsNullOrWhiteSpace(value))
-                    return value;
-            }
-
-            // Fallback: derive restaurant name from first order item's dish
-            if (json.TryGetProperty("orderItems", out var orderItems) && orderItems.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var item in orderItems.EnumerateArray())
-                {
-                    if (item.TryGetProperty("dish", out var dish) && dish.ValueKind == JsonValueKind.Object)
-                    {
-                        if (dish.TryGetProperty("restaurant", out var dishRestaurant) && dishRestaurant.ValueKind == JsonValueKind.Object)
-                        {
-                            if (dishRestaurant.TryGetProperty("name", out var fallbackName) && fallbackName.ValueKind == JsonValueKind.String)
-                            {
-                                var value = fallbackName.GetString();
-                                if (!string.IsNullOrWhiteSpace(value))
-                                    return value;
-                            }
-                        }
-                    }
-                }
+                return restaurant.TryGetProperty("name", out var name) ? name.GetString() ?? "Unknown" : "Unknown";
             }
         }
         return "Unknown";
@@ -366,7 +302,17 @@
     {
         if (order is JsonElement json && json.TryGetProperty("createdAt", out var createdAt))
         {
-            return DateTimeDisplayHelper.FormatPakistan(createdAt);
+            if (createdAt.TryGetDateTime(out var date))
+            {
+                return date.ToString("MMM dd, yyyy HH:mm");
+            }
+            else if (createdAt.ValueKind == JsonValueKind.String)
+            {
+                if (DateTime.TryParse(createdAt.GetString(), out var parsedDate))
+                {
+                    return parsedDate.ToString("MMM dd, yyyy HH:mm");
+                }
+            }
         }
         return "N/A";
     }

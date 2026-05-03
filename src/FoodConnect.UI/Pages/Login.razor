@@ -114,25 +114,22 @@
             if (result?.Success == true)
             {
                 Snackbar.Add("Login successful! Welcome back! 🎉", Severity.Success);
-                await Task.Delay(500); // Small delay for better UX
 
                 var role = result.Data?.Role;
 
-                // Redirect user based on their role
+                // Client-side navigation only — avoid forceLoad (full browser reload of the WASM app),
+                // which makes the next page feel very slow after login.
                 if (string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase))
                 {
-                    // Admin home: Admin Dashboard
-                    Navigation.NavigateTo("/admin/dashboard", forceLoad: true);
+                    Navigation.NavigateTo("/admin/dashboard");
                 }
                 else if (string.Equals(role, "Restaurant", StringComparison.OrdinalIgnoreCase))
                 {
-                    // Restaurant home: Dashboard (which is mapped to "/")
-                    Navigation.NavigateTo("/", forceLoad: true);
+                    Navigation.NavigateTo("/");
                 }
                 else
                 {
-                    // Customer home: Browse Restaurants page ("/")
-                    Navigation.NavigateTo("/", forceLoad: true);
+                    Navigation.NavigateTo("/");
                 }
             }
             else

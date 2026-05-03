@@ -64,8 +64,16 @@ bld/
 # Visual Studio cache/options directory
 .vs/
 
-# Local SQL Server data file at repo root (no extension; do not commit)
-/FoodConnectDB
-*.mdf
-*.ldf
+# Migration files (keep structure, ignore generated)
+**/Migrations/*.Designer.cs
+
+# Local configuration (secrets) — use appsettings.Development.example.json as a template
+src/FoodConnect.API.Gateway/appsettings.Development.json
+
+# Local database file (do not commit)
+FoodConnectDB
+
+# Scratch / duplicate assets
+Pages.zip
+Project Data/
 

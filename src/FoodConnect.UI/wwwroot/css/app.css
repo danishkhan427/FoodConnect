@@ -1,30 +1,65 @@
 :root {
+    /* Brand */
+    --fc-primary: #7b1fa2;
+    --fc-primary-dark: #6a1b9a;
+    --fc-secondary: #ff6f00;
+    --fc-accent: #5c6bc0;
+    /* Surfaces */
+    --fc-surface: #ffffff;
+    --fc-surface-muted: #f8fafc;
+    --fc-bg-page: #f0f4fb;
+    --fc-border: rgba(15, 23, 42, 0.08);
+    --fc-border-strong: rgba(15, 23, 42, 0.12);
+    /* Text */
+    --fc-text: #1e293b;
+    --fc-text-muted: #64748b;
+    --fc-text-subtle: #94a3b8;
+    /* Spacing scale */
     --fc-space-1: 0.25rem;
     --fc-space-2: 0.5rem;
     --fc-space-3: 0.75rem;
     --fc-space-4: 1rem;
     --fc-space-5: 1.5rem;
     --fc-space-6: 2rem;
+    --fc-space-8: 3rem;
+    /* Radius */
     --fc-radius-sm: 8px;
     --fc-radius-md: 12px;
     --fc-radius-lg: 16px;
     --fc-radius-xl: 20px;
-    --fc-shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.08);
-    --fc-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.12);
-    --fc-shadow-lg: 0 14px 36px rgba(15, 23, 42, 0.18);
-    --fc-text-muted: #64748b;
-    --fc-surface: #ffffff;
-    --fc-border: rgba(15, 23, 42, 0.1);
+    --fc-radius-full: 9999px;
+    /* Elevation (soft SaaS-style) */
+    --fc-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --fc-shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06);
+    --fc-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+    --fc-shadow-lg: 0 16px 40px rgba(15, 23, 42, 0.1);
+    --fc-shadow-glow: 0 8px 32px rgba(123, 31, 162, 0.12);
+    /* Motion */
+    --fc-ease-out: cubic-bezier(0.33, 1, 0.68, 1);
+    --fc-duration-fast: 0.18s;
+    --fc-duration: 0.28s;
+    --fc-duration-slow: 0.45s;
+    /* Glass */
+    --fc-glass-bg: rgba(255, 255, 255, 0.72);
+    --fc-glass-border: rgba(255, 255, 255, 0.35);
+    --fc-blur: 12px;
+    /* Headings / gradient text */
+    --fc-text-gradient: linear-gradient(135deg, #5e35b1 0%, #ad1457 48%, #ef6c00 100%);
 }
 
 html, body {
-    font-family: 'Roboto', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    font-family: 'Inter', 'Poppins', 'Segoe UI', system-ui, -apple-system, sans-serif;
     margin: 0;
     padding: 0;
-    background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+    color: var(--fc-text);
+    background: var(--fc-bg-page);
+    background-image:
+        linear-gradient(165deg, #f8fafc 0%, #eef2ff 42%, #f3e8ff 100%);
     min-height: 100vh;
     position: relative;
     overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
 }
 
 @keyframes backgroundGradient {
@@ -59,11 +94,9 @@ html::before {
 @keyframes backgroundPulse {
     0%, 100% {
         opacity: 1;
-        transform: scale(1);
     }
     50% {
-        opacity: 0.8;
-        transform: scale(1.1);
+        opacity: 0.72;
     }
 }
 
@@ -143,7 +176,107 @@ html::before {
 }
 
 .fc-appbar {
-    background: linear-gradient(135deg, #7B1FA2 0%, #6A1B9A 100%) !important;
+    background: linear-gradient(135deg, var(--fc-primary) 0%, var(--fc-primary-dark) 100%) !important;
+    box-shadow: var(--fc-shadow-sm) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+/* --- Global MudBlazor polish (all pages) --- */
+.mud-layout {
+    background: transparent;
+}
+
+.mud-drawer {
+    border-right: 1px solid var(--fc-border) !important;
+    box-shadow: var(--fc-shadow-md) !important;
+}
+
+.mud-drawer .mud-nav-menu {
+    padding: var(--fc-space-2) 0;
+}
+
+.mud-nav-link {
+    border-radius: var(--fc-radius-md) !important;
+    margin: 2px var(--fc-space-3) !important;
+    transition: background-color var(--fc-duration) var(--fc-ease-out),
+        color var(--fc-duration) var(--fc-ease-out),
+        transform var(--fc-duration-fast) var(--fc-ease-out);
+}
+
+.mud-nav-link.active:not(.mud-nav-link-disabled) {
+    font-weight: 600 !important;
+    box-shadow: var(--fc-shadow-xs);
+}
+
+.mud-paper:not(.mud-dialog):not(.auth-card) {
+    border-radius: var(--fc-radius-lg) !important;
+    border: 1px solid var(--fc-border) !important;
+    box-shadow: var(--fc-shadow-sm) !important;
+}
+
+/* Login/register glass card keeps its own shadow/border */
+.mud-paper.auth-card {
+    border-radius: 24px !important;
+    border: 1px solid rgba(255, 255, 255, 0.35) !important;
+    box-shadow: 0 20px 60px rgba(15, 23, 42, 0.18) !important;
+}
+
+.mud-card {
+    border-radius: var(--fc-radius-lg) !important;
+    border: 1px solid var(--fc-border) !important;
+    box-shadow: var(--fc-shadow-sm) !important;
+    overflow: hidden;
+}
+
+.mud-card:hover {
+    box-shadow: var(--fc-shadow-md) !important;
+}
+
+.mud-button-filled-primary {
+    border-radius: var(--fc-radius-md) !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.02em;
+    box-shadow: 0 2px 8px rgba(123, 31, 162, 0.25);
+    transition: transform var(--fc-duration-fast) var(--fc-ease-out),
+        box-shadow var(--fc-duration) var(--fc-ease-out);
+}
+
+.mud-button-filled-primary:hover {
+    box-shadow: 0 6px 16px rgba(123, 31, 162, 0.35);
+}
+
+.mud-button-outlined {
+    border-radius: var(--fc-radius-md) !important;
+}
+
+.mud-input-outlined .mud-input-slot {
+    border-radius: var(--fc-radius-md) !important;
+}
+
+.mud-table-container {
+    border-radius: var(--fc-radius-lg);
+    border: 1px solid var(--fc-border);
+    box-shadow: var(--fc-shadow-xs);
+    overflow: hidden;
+}
+
+.mud-table-head .mud-table-cell {
+    font-weight: 600 !important;
+    font-size: 0.8125rem !important;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--fc-text-muted) !important;
+    background: var(--fc-surface-muted) !important;
+}
+
+.mud-chip.mud-chip-size-small {
+    border-radius: var(--fc-radius-full) !important;
+}
+
+@media (max-width: 600px) {
+    .mud-paper:not(.mud-dialog):not(.auth-card) {
+        border-radius: var(--fc-radius-md) !important;
+    }
 }
 
 .fc-app-title {
@@ -285,81 +418,155 @@ html::before {
     }
 }
 
+/* WhatsApp floating action — brand #25D366, perfect circle, fixed, premium shadow */
 .whatsapp-fab {
+    --wa-green: #25d366;
+    --wa-green-dark: #128c7e;
     position: fixed;
-    right: 1.15rem;
-    bottom: 1.15rem;
-    width: 58px;
-    height: 58px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, #25D366 0%, #20bf5a 100%);
-    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22), 0 3px 10px rgba(37, 211, 102, 0.35);
+    right: clamp(1rem, 3vw, 1.5rem);
+    bottom: clamp(1rem, 3vw, 1.5rem);
     z-index: 2000;
-    display: inline-flex;
+    box-sizing: border-box;
+    width: 3.625rem;
+    height: 3.625rem;
+    min-width: 3.625rem;
+    min-height: 3.625rem;
+    padding: 0;
+    margin: 0;
+    border: none;
+    border-radius: 50%;
+    overflow: visible;
+    display: flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     text-decoration: none;
-    transition: transform 0.22s ease, box-shadow 0.22s ease, filter 0.22s ease;
-    will-change: transform;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    background: var(--wa-green);
+    color: #ffffff;
+    box-shadow:
+        0 4px 14px rgba(15, 23, 42, 0.12),
+        0 12px 28px rgba(15, 23, 42, 0.14),
+        0 2px 6px rgba(37, 211, 102, 0.35);
+    transition: transform 0.28s cubic-bezier(0.34, 1.2, 0.64, 1),
+        box-shadow 0.28s ease;
 }
 
-.whatsapp-fab svg {
-    width: 30px;
-    height: 30px;
+.whatsapp-fab__inner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    line-height: 0;
+    border-radius: 50%;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.whatsapp-fab__svg {
+    width: 1.625rem;
+    height: 1.625rem;
     display: block;
+    flex-shrink: 0;
+    vertical-align: middle;
+    shape-rendering: geometricPrecision;
 }
 
-.whatsapp-fab:hover,
-.whatsapp-fab:focus-visible {
-    transform: translateY(-2px) scale(1.06);
-    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.26), 0 6px 14px rgba(37, 211, 102, 0.44);
-    filter: saturate(1.04);
+.whatsapp-fab:hover {
+    transform: scale(1.07);
+    box-shadow:
+        0 8px 22px rgba(15, 23, 42, 0.16),
+        0 16px 36px rgba(15, 23, 42, 0.12),
+        0 4px 12px rgba(37, 211, 102, 0.45);
+}
+
+.whatsapp-fab:active {
+    transform: scale(1.02);
 }
 
 .whatsapp-fab:focus-visible {
-    outline: 3px solid rgba(37, 211, 102, 0.35);
-    outline-offset: 2px;
+    outline: 3px solid rgba(37, 211, 102, 0.45);
+    outline-offset: 3px;
+}
+
+.whatsapp-fab:focus:not(:focus-visible) {
+    outline: none;
 }
 
 .whatsapp-fab::after {
     content: attr(data-tooltip);
     position: absolute;
-    right: calc(100% + 12px);
-    bottom: 50%;
-    transform: translateY(50%) translateX(8px);
+    right: calc(100% + 0.75rem);
+    top: 50%;
+    transform: translateY(-50%) translateX(6px);
     background: rgba(15, 23, 42, 0.92);
     color: #fff;
-    padding: 0.45rem 0.62rem;
+    padding: 0.4rem 0.65rem;
     border-radius: 8px;
-    font-size: 0.76rem;
+    font-size: 0.8125rem;
     font-weight: 500;
     white-space: nowrap;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.2s ease, transform 0.2s ease;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
 }
 
 .whatsapp-fab:hover::after,
 .whatsapp-fab:focus-visible::after {
     opacity: 1;
-    transform: translateY(50%) translateX(0);
+    transform: translateY(-50%) translateX(0);
 }
 
 @media (max-width: 600px) {
     .whatsapp-fab {
-        right: 0.85rem;
-        bottom: 0.85rem;
-        width: 52px;
-        height: 52px;
+        width: 3.25rem;
+        height: 3.25rem;
+        min-width: 3.25rem;
+        min-height: 3.25rem;
+        right: 1rem;
+        bottom: 1rem;
     }
 
-    .whatsapp-fab svg {
-        width: 27px;
-        height: 27px;
+    .whatsapp-fab__svg {
+        width: 1.5rem;
+        height: 1.5rem;
     }
 
     .whatsapp-fab::after {
         display: none;
+    }
+}
+
+@media (min-width: 601px) and (max-width: 960px) {
+    .whatsapp-fab {
+        width: 3.5rem;
+        height: 3.5rem;
+        min-width: 3.5rem;
+        min-height: 3.5rem;
+    }
+
+    .whatsapp-fab__svg {
+        width: 1.5625rem;
+        height: 1.5625rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .whatsapp-fab {
+        transition: box-shadow 0.2s ease;
+    }
+
+    .whatsapp-fab:hover,
+    .whatsapp-fab:active {
+        transform: none;
+    }
+
+    .whatsapp-fab::after {
+        transition: opacity 0.15s ease;
     }
 }
 
@@ -562,6 +769,29 @@ html::before {
 @media (min-width: 960px) {
     .fc-restaurant-card-media {
         height: 176px;
+    }
+}
+
+/* Admin home: clickable tiles (wrapper + keyboard) */
+.fc-admin-dash-tile {
+    border-radius: 16px;
+    outline: none;
+    cursor: pointer;
+}
+
+.fc-admin-dash-tile:focus-visible {
+    outline: 2px solid #7b1fa2;
+    outline-offset: 3px;
+}
+
+/* After "Add to cart", smooth-scroll targets this; offset for fixed app bar */
+.fc-cart-summary-banner {
+    scroll-margin-top: 88px;
+}
+
+@media (max-width: 600px) {
+    .fc-cart-summary-banner {
+        scroll-margin-top: 72px;
     }
 }
 

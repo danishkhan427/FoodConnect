@@ -7,6 +7,7 @@
 @inject HttpClient HttpClient
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
+@inject IJSRuntime JSRuntime
 @using MudBlazor
 @using System.Text.Json
 @using System.Linq
@@ -16,33 +17,41 @@
 <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="fc-responsive-page">
     @if (CartService.GetTotalItems() > 0)
     {
-        <MudPaper Elevation="6" Class="pa-4 mb-4 cart-badge" Style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 16px; box-shadow: 0 8px 24px rgba(102, 126, 234, 0.3);">
-            <MudGrid AlignItems="Center" Spacing="2">
-                <MudItem xs="12" md="8">
-                    <div style="display: flex; align-items: center; gap: 12px;">
-                        <MudIcon Icon="@Icons.Material.Filled.ShoppingCart" Style="color: white; font-size: 28px;" />
-                        <div>
-                            <MudText Typo="Typo.h6" Style="color: white; font-weight: 700; margin: 0;">
-                                @CartService.GetTotalItems() item(s) in cart
-                            </MudText>
-                            <MudText Typo="Typo.body1" Style="color: rgba(255,255,255,0.9); margin: 0;">
-                                Total: Rs. @CartService.GetTotalAmount().ToString("F2")
-                            </MudText>
+        <div id="fc-dishes-cart-summary"
+             class="fc-cart-summary-banner"
+             role="region"
+             aria-live="polite"
+             aria-label="Shopping cart summary">
+            <MudPaper Elevation="6"
+                      Class="pa-4 mb-4 cart-badge"
+                      Style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 16px; box-shadow: 0 8px 24px rgba(102, 126, 234, 0.3);">
+                <MudGrid AlignItems="Center" Spacing="2">
+                    <MudItem xs="12" md="8">
+                        <div style="display: flex; align-items: center; gap: 12px;">
+                            <MudIcon Icon="@Icons.Material.Filled.ShoppingCart" Style="color: white; font-size: 28px;" />
+                            <div>
+                                <MudText Typo="Typo.h6" Style="color: white; font-weight: 700; margin: 0;">
+                                    @CartService.GetTotalItems() item(s) in cart
+                                </MudText>
+                                <MudText Typo="Typo.body1" Style="color: rgba(255,255,255,0.9); margin: 0;">
+                                    Total: Rs. @CartService.GetTotalAmount().ToString("F2")
+                                </MudText>
+                            </div>
                         </div>
-                    </div>
-                </MudItem>
-                <MudItem xs="12" md="4" Style="text-align: right;">
-                    <MudButton Variant="Variant.Filled" 
-                              Color="Color.Surface" 
-                              Href="/checkout" 
-                              Class="animated-button"
-                              EndIcon="@Icons.Material.Filled.ArrowForward"
-                              Style="border-radius: 12px; font-weight: 600; text-transform: none; padding: 12px 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.2);">
-                        Checkout
-                    </MudButton>
-                </MudItem>
-            </MudGrid>
-        </MudPaper>
+                    </MudItem>
+                    <MudItem xs="12" md="4" Style="text-align: right;">
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Surface"
+                                   Href="/checkout"
+                                   Class="animated-button"
+                                   EndIcon="@Icons.Material.Filled.ArrowForward"
+                                   Style="border-radius: 12px; font-weight: 600; text-transform: none; padding: 12px 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.2);">
+                            Checkout
+                        </MudButton>
+                    </MudItem>
+                </MudGrid>
+            </MudPaper>
+        </div>
     }
     
     @if (_loading)
@@ -172,6 +181,23 @@
     private string? _restaurantPhone;
     private bool _loading = true;
     private int? _restaurantId;
+    private bool _pendingScrollToCartSummary;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_pendingScrollToCartSummary)
+            return;
+
+        _pendingScrollToCartSummary = false;
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("fcScroll.toElementById", "fc-dishes-cart-summary");
+        }
+        catch
+        {
+            /* JS interop unavailable during prerender / tests */
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -275,8 +301,9 @@
                     promoCode,
                     promoDiscount
                 );
-                
-                Snackbar.Add($"{name} added to cart!", Severity.Success);
+
+                _pendingScrollToCartSummary = true;
+                Snackbar.Add($"{name} added — see cart summary above to continue to checkout.", Severity.Success);
             }
         }
         catch (InvalidOperationException ex)

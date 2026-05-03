@@ -8,22 +8,67 @@
 @using MudBlazor
 @using System.Linq
 @using System.Text.Json
+@using Microsoft.AspNetCore.Components.Web
 
 <PageTitle>FoodConnect - Home</PageTitle>
 
 <MudContainer Class="page-enter fc-responsive-page">
-    <div style="margin-bottom: 40px; text-align: center;">
-        <MudText Typo="Typo.h2" Class="gradient-text mb-2" Style="font-weight: 800; letter-spacing: -1px;">
-            Welcome to FoodConnect
-        </MudText>
-        <MudText Typo="Typo.body1" Style="color: #666; font-size: 18px;">
-            Your gateway to delicious food experiences
-        </MudText>
-    </div>
-    
+    @* Mission copy: English only, and only on this route for guests (not repeated on other pages or after login). *@
     @if (!AuthService.IsAuthenticated())
     {
-        <MudText Typo="Typo.h6" Class="mb-4">Please login or register to continue</MudText>
+        <div style="margin-bottom: 32px;">
+            <div style="text-align: center; margin-bottom: 20px;">
+                <MudText Typo="Typo.h2" Class="gradient-text mb-2" Style="font-weight: 800; letter-spacing: -1px;">
+                    Welcome to FoodConnect
+                </MudText>
+                <MudText Typo="Typo.body1" Style="color: #666; font-size: 18px;">
+                    Connecting local kitchens with people across <strong>Dera Ismail Khan</strong>
+                </MudText>
+            </div>
+
+            <MudPaper Elevation="3"
+                      Class="mx-auto pa-6 pa-sm-8 mb-6"
+                      Style="max-width: 840px; border-radius: 20px; background: linear-gradient(145deg, rgba(255,255,255,0.97) 0%, rgba(246,241,255,0.96) 100%); border: 1px solid rgba(118, 75, 162, 0.14); box-shadow: 0 12px 40px rgba(94, 53, 177, 0.08);">
+                <MudStack Spacing="3">
+                    <div>
+                        <MudText Typo="Typo.overline" Style="letter-spacing: 2px; color: #7e57c2; font-weight: 700;">
+                            ABOUT THIS PROJECT
+                        </MudText>
+                        <MudText Typo="Typo.body1" Style="line-height: 1.8; color: #424242; margin-top: 12px;">
+                            FoodConnect was built for the community of <strong>Dera Ismail Khan</strong>. Home kitchens can
+                            <strong>register their kitchen</strong>, showcase what they cook, and <strong>sell their meals</strong> to customers — helping local cooks grow with a simple, trusted online presence.
+                        </MudText>
+                    </div>
+
+                    <MudDivider Style="opacity: 0.5;" />
+
+                    <div style="display: flex; gap: 12px; align-items: flex-start;">
+                        <MudIcon Icon="@Icons.Custom.Brands.WhatsApp" Color="Color.Success" Size="Size.Medium" Class="mt-1" Style="flex-shrink: 0;" />
+                        <div>
+                            <MudText Typo="Typo.subtitle2" Style="font-weight: 700; color: #2e7d32;">
+                                Need help?
+                            </MudText>
+                            <MudText Typo="Typo.body2" Style="line-height: 1.75; color: #555;">
+                                If you face any issue, tap the green <strong>WhatsApp</strong> button on the screen to contact the admin team right away.
+                            </MudText>
+                        </div>
+                    </div>
+
+                    <MudText Typo="Typo.body2" Align="Align.Center" Style="color: #616161;">
+                        Thank you for supporting FoodConnect.
+                    </MudText>
+
+                    <MudText Typo="Typo.body2" Align="Align.Right" Style="color: #424242; font-weight: 600;">
+                        Best regards,<br />
+                        <span style="color: #5e35b1;">Admin Danish</span>
+                    </MudText>
+                </MudStack>
+            </MudPaper>
+
+            <MudText Typo="Typo.h6" Class="mb-4" Style="text-align: center;">
+                Please login or register to continue
+            </MudText>
+        </div>
     }
     else if (AuthService.GetUserRole() == "Admin")
     {
@@ -38,56 +83,64 @@
         
         <MudGrid Spacing="3" Class="mb-6">
             <MudItem xs="12" sm="6" md="4">
-                <MudCard Class="restaurant-card animated-button" Elevation="4" Style="border-radius: 16px; overflow: hidden; cursor: pointer; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);" OnClick="@(() => Navigation.NavigateTo("/admin/dashboard"))">
-                    <MudCardContent Style="padding: 32px; text-align: center;">
-                        <MudIcon Icon="@Icons.Material.Filled.Dashboard" Size="Size.Large" Style="color: white; font-size: 56px; margin-bottom: 16px;" />
-                        <MudText Typo="Typo.h6" Style="color: white; font-weight: 700; margin-bottom: 8px;">
-                            Dashboard
-                        </MudText>
-                        <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.9);">
-                            View analytics and insights
-                        </MudText>
-                    </MudCardContent>
-                </MudCard>
+                <div class="fc-admin-dash-tile" role="link" tabindex="0" @onclick="@(() => Navigation.NavigateTo("/admin/dashboard"))" @onkeydown="@(e => AdminTileKeyNavigate(e, "/admin/dashboard"))">
+                    <MudCard Class="restaurant-card animated-button" Elevation="4" Style="border-radius: 16px; overflow: hidden; cursor: pointer; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                        <MudCardContent Style="padding: 32px; text-align: center;">
+                            <MudIcon Icon="@Icons.Material.Filled.Dashboard" Size="Size.Large" Style="color: white; font-size: 56px; margin-bottom: 16px;" />
+                            <MudText Typo="Typo.h6" Style="color: white; font-weight: 700; margin-bottom: 8px;">
+                                Dashboard
+                            </MudText>
+                            <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.9);">
+                                View analytics and insights
+                            </MudText>
+                        </MudCardContent>
+                    </MudCard>
+                </div>
             </MudItem>
             <MudItem xs="12" sm="6" md="4">
-                <MudCard Class="restaurant-card animated-button" Elevation="4" Style="border-radius: 16px; overflow: hidden; cursor: pointer; background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);" OnClick="@(() => Navigation.NavigateTo("/admin/restaurants"))">
-                    <MudCardContent Style="padding: 32px; text-align: center;">
-                        <MudIcon Icon="@Icons.Material.Filled.Restaurant" Size="Size.Large" Style="color: white; font-size: 56px; margin-bottom: 16px;" />
-                        <MudText Typo="Typo.h6" Style="color: white; font-weight: 700; margin-bottom: 8px;">
-                            Restaurants
-                        </MudText>
-                        <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.9);">
-                            Manage restaurant approvals
-                        </MudText>
-                    </MudCardContent>
-                </MudCard>
+                <div class="fc-admin-dash-tile" role="link" tabindex="0" @onclick="@(() => Navigation.NavigateTo("/admin/restaurants"))" @onkeydown="@(e => AdminTileKeyNavigate(e, "/admin/restaurants"))">
+                    <MudCard Class="restaurant-card animated-button" Elevation="4" Style="border-radius: 16px; overflow: hidden; cursor: pointer; background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
+                        <MudCardContent Style="padding: 32px; text-align: center;">
+                            <MudIcon Icon="@Icons.Material.Filled.Restaurant" Size="Size.Large" Style="color: white; font-size: 56px; margin-bottom: 16px;" />
+                            <MudText Typo="Typo.h6" Style="color: white; font-weight: 700; margin-bottom: 8px;">
+                                Restaurants
+                            </MudText>
+                            <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.9);">
+                                Manage restaurant approvals
+                            </MudText>
+                        </MudCardContent>
+                    </MudCard>
+                </div>
             </MudItem>
             <MudItem xs="12" sm="6" md="4">
-                <MudCard Class="restaurant-card animated-button" Elevation="4" Style="border-radius: 16px; overflow: hidden; cursor: pointer; background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);" OnClick="@(() => Navigation.NavigateTo("/admin/customers"))">
-                    <MudCardContent Style="padding: 32px; text-align: center;">
-                        <MudIcon Icon="@Icons.Material.Filled.People" Size="Size.Large" Style="color: white; font-size: 56px; margin-bottom: 16px;" />
-                        <MudText Typo="Typo.h6" Style="color: white; font-weight: 700; margin-bottom: 8px;">
-                            Customers
-                        </MudText>
-                        <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.9);">
-                            View all registered customers
-                        </MudText>
-                    </MudCardContent>
-                </MudCard>
+                <div class="fc-admin-dash-tile" role="link" tabindex="0" @onclick="@(() => Navigation.NavigateTo("/admin/customers"))" @onkeydown="@(e => AdminTileKeyNavigate(e, "/admin/customers"))">
+                    <MudCard Class="restaurant-card animated-button" Elevation="4" Style="border-radius: 16px; overflow: hidden; cursor: pointer; background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);">
+                        <MudCardContent Style="padding: 32px; text-align: center;">
+                            <MudIcon Icon="@Icons.Material.Filled.People" Size="Size.Large" Style="color: white; font-size: 56px; margin-bottom: 16px;" />
+                            <MudText Typo="Typo.h6" Style="color: white; font-weight: 700; margin-bottom: 8px;">
+                                Customers
+                            </MudText>
+                            <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.9);">
+                                View all registered customers
+                            </MudText>
+                        </MudCardContent>
+                    </MudCard>
+                </div>
             </MudItem>
             <MudItem xs="12" sm="6" md="4">
-                <MudCard Class="restaurant-card animated-button" Elevation="4" Style="border-radius: 16px; overflow: hidden; cursor: pointer; background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);" OnClick="@(() => Navigation.NavigateTo("/admin/coins"))">
-                    <MudCardContent Style="padding: 32px; text-align: center;">
-                        <MudIcon Icon="@Icons.Material.Filled.MonetizationOn" Size="Size.Large" Style="color: white; font-size: 56px; margin-bottom: 16px;" />
-                        <MudText Typo="Typo.h6" Style="color: white; font-weight: 700; margin-bottom: 8px;">
-                            Revenue
-                        </MudText>
-                        <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.9);">
-                            View platform earnings
-                        </MudText>
-                    </MudCardContent>
-                </MudCard>
+                <div class="fc-admin-dash-tile" role="link" tabindex="0" @onclick="@(() => Navigation.NavigateTo("/admin/coins"))" @onkeydown="@(e => AdminTileKeyNavigate(e, "/admin/coins"))">
+                    <MudCard Class="restaurant-card animated-button" Elevation="4" Style="border-radius: 16px; overflow: hidden; cursor: pointer; background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">
+                        <MudCardContent Style="padding: 32px; text-align: center;">
+                            <MudIcon Icon="@Icons.Material.Filled.MonetizationOn" Size="Size.Large" Style="color: white; font-size: 56px; margin-bottom: 16px;" />
+                            <MudText Typo="Typo.h6" Style="color: white; font-weight: 700; margin-bottom: 8px;">
+                                Revenue
+                            </MudText>
+                            <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.9);">
+                                View platform earnings
+                            </MudText>
+                        </MudCardContent>
+                    </MudCard>
+                </div>
             </MudItem>
         </MudGrid>
         
@@ -571,6 +624,12 @@
         StateHasChanged();
     }
 
+
+    private void AdminTileKeyNavigate(KeyboardEventArgs e, string url)
+    {
+        if (e.Key == "Enter")
+            Navigation.NavigateTo(url);
+    }
 
     private void ClearFilters()
     {

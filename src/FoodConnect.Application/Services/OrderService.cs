@@ -4,7 +4,6 @@ using FoodConnect.Domain.Entities;
 using FoodConnect.Shared.Constants;
 using FoodConnect.Shared.DTOs;
 using FoodConnect.Shared.Models;
-using System.Collections.Generic;
 
 namespace FoodConnect.Application.Services;
 
@@ -17,7 +16,6 @@ public class OrderService : IOrderService
     private readonly ICoinRepository _coinRepository;
     private readonly IUserRepository _userRepository;
     private readonly INotificationService _notificationService;
-    private readonly IAdminCommissionSettingRepository _adminCommissionSettingRepository;
 
     public OrderService(
         IOrderRepository orderRepository,
@@ -26,8 +24,7 @@ public class OrderService : IOrderService
         IRestaurantRepository restaurantRepository,
         ICoinRepository coinRepository,
         IUserRepository userRepository,
-        INotificationService notificationService,
-        IAdminCommissionSettingRepository adminCommissionSettingRepository)
+        INotificationService notificationService)
     {
         _orderRepository = orderRepository;
         _orderItemRepository = orderItemRepository;
@@ -36,13 +33,11 @@ public class OrderService : IOrderService
         _coinRepository = coinRepository;
         _userRepository = userRepository;
         _notificationService = notificationService;
-        _adminCommissionSettingRepository = adminCommissionSettingRepository;
     }
 
     public async Task<ApiResponse<Order>> CreateOrderAsync(int customerId, int restaurantId, List<OrderItemDto> items, string fullName, string address, string phone, string? specialInstructions = null, string? promoCode = null)
     {
         var response = new ApiResponse<Order>();
-
         try
         {
             var restaurant = await _restaurantRepository.GetByIdAsync(restaurantId);
@@ -55,16 +50,11 @@ public class OrderService : IOrderService
 
             decimal totalAmount = 0;
             var orderItems = new List<OrderItem>();
-            var dishIds = items.Select(x => x.DishId).Distinct().ToList();
-            var dishes = (await _dishRepository.FindAsync(d => dishIds.Contains(d.Id))).ToDictionary(d => d.Id);
-
-            var normalizedPromoCode = string.IsNullOrWhiteSpace(promoCode)
-                ? null
-                : promoCode.Trim().ToUpperInvariant();
 
             foreach (var item in items)
             {
-                if (!dishes.TryGetValue(item.DishId, out var dish))
+                var dish = await _dishRepository.GetByIdAsync(item.DishId);
+                if (dish == null)
                 {
                     response.Success = false;
                     response.Message = $"Dish (ID: {item.DishId}) not found. It may have been removed.";
@@ -85,13 +75,12 @@ public class OrderService : IOrderService
                     response.Message = $"Dish '{dish.Name}' (ID: {item.DishId}) is currently {statusText}. Please remove it from your cart.";
                     return response;
                 }
-                
-                // Calculate effective unit price after discount (if any).
+
+                // Match Checkout.razor / CartItem: dish discount first, then promo % on that reduced unit price.
                 var unitPrice = dish.Price;
                 if (dish.DiscountPercentage.HasValue && dish.DiscountPercentage.Value > 0)
                 {
                     var discount = dish.DiscountPercentage.Value;
-                    // Clamp discount to [0,100] in case of bad data.
                     if (discount < 0) discount = 0;
                     if (discount > 100) discount = 100;
 
@@ -99,20 +88,17 @@ public class OrderService : IOrderService
                     unitPrice = Math.Round(dish.Price * multiplier, 2, MidpointRounding.AwayFromZero);
                 }
 
-                // Apply promo discount only when provided promo code matches dish promo code.
-                if (!string.IsNullOrWhiteSpace(normalizedPromoCode) &&
+                var normalizedPromo = string.IsNullOrWhiteSpace(promoCode) ? null : promoCode.Trim().ToUpperInvariant();
+                if (!string.IsNullOrEmpty(normalizedPromo) &&
                     !string.IsNullOrWhiteSpace(dish.PromoCode) &&
-                    string.Equals(dish.PromoCode.Trim().ToUpperInvariant(), normalizedPromoCode, StringComparison.Ordinal))
+                    string.Equals(dish.PromoCode.Trim(), normalizedPromo, StringComparison.OrdinalIgnoreCase) &&
+                    dish.PromoDiscountPercentage.HasValue &&
+                    dish.PromoDiscountPercentage.Value > 0)
                 {
-                    var promoPct = dish.PromoDiscountPercentage ?? 0m;
+                    var promoPct = dish.PromoDiscountPercentage.Value;
                     if (promoPct < 0) promoPct = 0;
                     if (promoPct > 100) promoPct = 100;
-
-                    if (promoPct > 0)
-                    {
-                        var promoMultiplier = 1m - (promoPct / 100m);
-                        unitPrice = Math.Round(unitPrice * promoMultiplier, 2, MidpointRounding.AwayFromZero);
-                    }
+                    unitPrice = Math.Round(unitPrice * (1m - promoPct / 100m), 2, MidpointRounding.AwayFromZero);
                 }
 
                 var orderItem = new OrderItem
@@ -243,48 +229,53 @@ public class OrderService : IOrderService
         order.UpdatedAt = DateTime.UtcNow;
         await _orderRepository.UpdateAsync(order);
 
-        var pendingNotifications = new List<(int UserId, string Title, string Message)>
-        {
-            (
-                order.CustomerId,
-                "Order Status Updated",
-                $"Your order #{orderId} status has been updated to {status}")
-        };
-
+        // Add coins only when order is marked as Delivered (and wasn't already Delivered)
         if (status == OrderStatus.Delivered && previousStatus != OrderStatus.Delivered)
         {
             var restaurant = await _restaurantRepository.GetByIdAsync(order.RestaurantId);
             if (restaurant != null)
             {
-                var isAdminCommissionEnabled = await _adminCommissionSettingRepository.IsEnabledAsync();
-                var adminCoins = isAdminCommissionEnabled ? order.TotalAmount * AppConstants.AdminCommissionPercentage : 0m;
-                var restaurantCoins = isAdminCommissionEnabled ? order.TotalAmount * AppConstants.RestaurantPercentage : order.TotalAmount;
+                // Calculate coins - Admin gets 30%, Restaurant gets 70%
+                var adminCoins = order.TotalAmount * AppConstants.AdminCommissionPercentage;
+                var restaurantCoins = order.TotalAmount * AppConstants.RestaurantPercentage;
 
-                var deltas = new Dictionary<int, decimal>();
-
-                if (isAdminCommissionEnabled && adminCoins > 0m)
+                // Update admin coins
+                var adminUsers = await _userRepository.FindAsync(u => u.Role == UserRole.Admin);
+                foreach (var admin in adminUsers)
                 {
-                    var adminIds = await _userRepository.GetUserIdsByRoleAsync(UserRole.Admin);
-                    foreach (var adminId in adminIds)
+                    var adminCoin = await _coinRepository.GetByUserIdAsync(admin.Id);
+                    if (adminCoin != null)
                     {
-                        deltas.TryGetValue(adminId, out var acc);
-                        deltas[adminId] = acc + adminCoins;
+                        adminCoin.Balance += adminCoins;
+                        adminCoin.UpdatedAt = DateTime.UtcNow;
+                        await _coinRepository.UpdateAsync(adminCoin);
                     }
                 }
 
-                deltas.TryGetValue(restaurant.UserId, out var restaurantAcc);
-                deltas[restaurant.UserId] = restaurantAcc + restaurantCoins;
+                // Update restaurant coins
+                var restaurantCoin = await _coinRepository.GetByUserIdAsync(restaurant.UserId);
+                if (restaurantCoin != null)
+                {
+                    restaurantCoin.Balance += restaurantCoins;
+                    restaurantCoin.UpdatedAt = DateTime.UtcNow;
+                    await _coinRepository.UpdateAsync(restaurantCoin);
+                }
 
-                await _coinRepository.IncrementBalancesAsync(deltas);
-
-                pendingNotifications.Add((
+                // Notify restaurant about coins earned
+                await _notificationService.CreateNotificationAsync(
                     restaurant.UserId,
                     "Order Completed - Coins Added",
-                    $"Order #{orderId} has been completed. You earned Rs. {restaurantCoins:F2} from this order (order total Rs. {order.TotalAmount:F2})."));
+                    $"Order #{orderId} has been completed. You earned ${restaurantCoins:F2} coins (70% of ${order.TotalAmount:F2})"
+                );
             }
         }
 
-        await _notificationService.CreateNotificationsBatchAsync(pendingNotifications);
+        // Notify customer
+        await _notificationService.CreateNotificationAsync(
+            order.CustomerId,
+            "Order Status Updated",
+            $"Your order #{orderId} status has been updated to {status}"
+        );
 
         response.Success = true;
         response.Message = "Order status updated";

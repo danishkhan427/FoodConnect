@@ -275,7 +275,7 @@
         Navigation.NavigateTo("/");
     }
 
-    private async Task ApplyCoupon()
+    private void ApplyCoupon()
     {
         if (_isApplyingCoupon)
         {
@@ -319,12 +319,12 @@
         }
         catch (Exception ex)
         {
-        _couponDiscount = 0m;
+            _couponDiscount = 0m;
             Snackbar.Add($"Failed to apply promo code: {ex.Message}", Severity.Error);
         }
         finally
         {
-        _isApplyingCoupon = false;
+            _isApplyingCoupon = false;
             StateHasChanged();
         }
     }

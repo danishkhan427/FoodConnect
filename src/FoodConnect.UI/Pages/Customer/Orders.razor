@@ -1,5 +1,4 @@
 @page "/customer/orders"
-@attribute [Authorize(Roles = "Customer")]
 @using FoodConnect.UI.Services
 @inject IOrderService OrderService
 @inject IAuthService AuthService
@@ -113,7 +112,7 @@
                                                 <MudTd>Rs. @GetItemPrice(item).ToString("F2")</MudTd>
                                                 <MudTd>
                                                     <MudText Typo="Typo.body1" Style="font-weight: 600; color: #7B1FA2;">
-                                                        Rs. @((GetItemPrice(item) * GetItemQuantity(item)).ToString("F2"))
+                                                        Rs. @(GetItemPrice(item) * GetItemQuantity(item)).ToString("F2")
                                                     </MudText>
                                                 </MudTd>
                                             </RowTemplate>
@@ -367,7 +366,7 @@
                             var quantity = item.TryGetProperty("quantity", out var qty) ? qty.GetInt32() : 1;
 
                             if (dishId > 0)
-                            {
+                                    {
                                         var promoCode = dish.TryGetProperty("promoCode", out var pc) && pc.ValueKind != JsonValueKind.Null
                                             ? pc.GetString()
                                             : null;
@@ -375,21 +374,21 @@
                                             ? pd.GetDecimal()
                                             : (decimal?)null;
 
-                                // Add item to cart with the same quantity
-                                for (int i = 0; i < quantity; i++)
-                                {
-                                    try
-                                    {
+                                        // Add item to cart with the same quantity
+                                        for (int i = 0; i < quantity; i++)
+                                        {
+                                            try
+                                            {
                                                 CartService.AddToCart(dishId, dishName, dishPrice, discount, imagePath, restaurantId, restaurantName, promoCode, promoDiscount);
-                                        itemsAdded++;
+                                                itemsAdded++;
+                                            }
+                                            catch (InvalidOperationException ex)
+                                            {
+                                                Snackbar.Add(ex.Message, Severity.Warning);
+                                                return;
+                                            }
+                                        }
                                     }
-                                    catch (InvalidOperationException ex)
-                                    {
-                                        Snackbar.Add(ex.Message, Severity.Warning);
-                                        return;
-                                    }
-                                }
-                            }
                         }
                     }
 
@@ -420,9 +419,17 @@
     {
         if (order is JsonElement json)
         {
-            if (json.TryGetProperty("createdAt", out var createdAt))
+            if (json.TryGetProperty("createdAt", out var date))
             {
-                return DateTimeDisplayHelper.FormatPakistan(createdAt);
+                if (date.ValueKind == JsonValueKind.String && DateTime.TryParse(date.GetString(), out var dt))
+                {
+                    return dt.ToString("MMMM dd, yyyy 'at' hh:mm tt");
+                }
+                else if (date.ValueKind == JsonValueKind.Number && date.TryGetInt64(out var ticks))
+                {
+                    var dateTime = DateTimeOffset.FromUnixTimeMilliseconds(ticks).DateTime;
+                    return dateTime.ToString("MMMM dd, yyyy 'at' hh:mm tt");
+                }
             }
         }
         return "N/A";
